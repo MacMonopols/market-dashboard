@@ -32,8 +32,16 @@ from impactfull.html (`padR` 92 for longer end labels).
   stats if NAV from launch, else the manager's printed ratios for IGF),
   "Fact sheet vs computed" table for every period (shaded if > 1 pt) — the
   first live run tells whether MSCI net / Nifty price + Yahoo FX match.
-- Tested on synthetic data only. Each new factsheet: update `FUNDS`
-  (`asOf`, `navAsOf`, `periods`, `annual`).
+- **First live run (2026-11-30, user's screenshots)**: IOF — Yahoo HAS the
+  NAV from launch (mode `nav`, last 13.8873 on 25.11.2026); NAV matches
+  every factsheet period exactly. MSCI India NR USD runs a bit above the
+  factsheet's "MSCI India" (YTD −13.9 vs −14.6, 1Y −13.6 vs −14.4, SI
+  3.1 vs 2.8 % p.a.): the factsheet most likely uses the PRICE index, which
+  flatters the fund by ~0.3–0.8 pt a year; NR kept on purpose (fair vs a
+  fund net of fees), all gaps < 1 pt. IGF — no NAV on Yahoo (factsheet
+  points only, line stops 31.10.2026); Nifty 500 price / Yahoo FX matches
+  the newsletter within 0.1 pt (3M 0.5). Each new factsheet: update `FUNDS`
+  (`asOf`, `navAsOf`, `periods`, `annual`) — needed for IGF only.
 
 ## Impactfull vs ACWI & EM IMI tab — `impactfull.html`, set up 2026-11-25 (renamed from "vs MSCI ACWI" 2026-11-26)
 

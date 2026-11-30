@@ -2073,6 +2073,17 @@ def main():
         print(f"  ⚠ Impactfull failed: {e}")
         impactfull = None
 
+    # 5e9) Enam India tab: Enam India Opportunities (UCITS, vs MSCI India) and
+    #      Enam India Growth (Cayman, vs Nifty 500), USD (enam.py)
+    print("\nEnam India funds vs MSCI India / Nifty 500 (USD) ...")
+    try:
+        from enam import calc_enam
+        enam = calc_enam()
+        print(f"  → as of {enam['asOf']}" + (" (stale cache)" if enam.get("stale") else ""))
+    except Exception as e:
+        print(f"  ⚠ Enam failed: {e}")
+        enam = None
+
     # 5f) World Value Factor vs World Cap-Weighted (live ETF prices, IWVL vs SWDA)
     next_step7 = next_step6 + 1
     print(f"\n[{next_step7}] World Value vs World Cap-Weighted ({WORLD_VALUE_TICKER} vs {WORLD_CAPWEIGHTED_TICKER})")
@@ -2210,6 +2221,7 @@ def main():
         "marketSignals":   market_signals,
         "sectorRotation":  sector_rotation,
         "impactfull":      impactfull,
+        "enam":            enam,
         "worldValue":      world_value,
         "worldQuality":    world_quality,
         "worldSmallCap":   world_smallcap,

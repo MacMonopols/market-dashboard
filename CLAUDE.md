@@ -1,5 +1,40 @@
 # market-dashboard
 
+## Enam India tab — `enam.html`, set up 2026-11-30
+
+New page (nav entry "Enam India" on all eight pages, after Impactfull), at
+the user's request "like the Impactfull / MSCI ACWI tab", from two PDFs: the
+Enam IOF Class B factsheet and the Enam IGF newsletter (both data to
+31.10.2026). The user chose BOTH funds (toggle `localStorage.enFund`) and
+USD (share-class currency, figures comparable to the factsheets).
+`enam.py` (`calc_enam()` → `LD.enam.funds[]`), cache `enam_cache.json`
+(git-ignored), `stale: true` on fallback. Page CSS and `drawChart()` copied
+from impactfull.html (`padR` 92 for longer end labels).
+- **iof** Enam India Opportunities Fund – Class B USD, IE000JOF0403, Irish
+  UCITS, launched 14.7.2023 at NAV 10 (12.4408 on 31.10.2026), vs **MSCI
+  India NR USD** (MSCI endpoint, code 935600, daily). **igf** Enam India
+  Growth Fund (Cayman) – Class A1, KYG304271011, since 20.6.2011, vs **Nifty
+  500 USD** = Yahoo `^CRSLDX` (price index) / `INR=X` (newsletter uses RBI
+  FX; TR vs price unknown — check the table).
+- **Fund line**: hand-entered `FUNDS` figures → points (`_factsheet_points`):
+  year-ends from the calendar table (IGF; chains to 530 vs chart 529) and
+  rolling-period starts back-computed from 31.10.2026 (2Y and longer read
+  as annualised; IOF SI 6.8 % compounds to the chart's 124.41). NAV: Yahoo
+  search by ISIN at run time (`_find_nav`): NAV from launch → whole line =
+  daily NAV + monthly stats (`_stats` from impactfull.py); NAV covering
+  31.10.2026 only → chained after it; none → factsheet points only (line
+  stops on 31.10.2026). The user's Yahoo search on 2026-11-26 was only for
+  Impactfull; whether Yahoo has these ISINs is unknown (Yahoo blocked from
+  the cloud session).
+- Page: fund toggle, 4 tiles (YTD, 1 y, 3 y p.a., since inception p.a.),
+  range buttons (`enRange`), growth / drawdown / relative charts, calendar
+  year table (with the newsletter's figures for IGF), stats (monthly NAV
+  stats if NAV from launch, else the manager's printed ratios for IGF),
+  "Fact sheet vs computed" table for every period (shaded if > 1 pt) — the
+  first live run tells whether MSCI net / Nifty price + Yahoo FX match.
+- Tested on synthetic data only. Each new factsheet: update `FUNDS`
+  (`asOf`, `navAsOf`, `periods`, `annual`).
+
 ## Impactfull vs ACWI & EM IMI tab — `impactfull.html`, set up 2026-11-25 (renamed from "vs MSCI ACWI" 2026-11-26)
 
 New page (nav entry on all seven pages, after AI Concerns / Governance):

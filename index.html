@@ -519,7 +519,9 @@
   // ── Bar HTML helper ────────────────────────────────────────
   // Single colored bar with 52W range overlaid as a line.
   // Labels (low / high) are placed at the ends of the line.
-  function barsHTML(ytd, w52Low, w52High, color, compact = false) {
+  // pos: value -> % of the bar width; drill-downs pass their own scale (see buildSubContent)
+  function barsHTML(ytd, w52Low, w52High, color, compact = false, pos = toPos) {
+    const toPos = pos;
     const zp   = toPos(0);
     const yp   = toPos(ytd);
     const ytdL = Math.min(zp, yp);
@@ -653,6 +655,16 @@
     const maxWeight = Math.max(...m.subMarkets.map(s => s.weight ?? 0));
     // groups like "Other US Index" or "Factor / Style" list related indices, not slices with a weight
     const hasWeights = m.subMarkets.some(s => s.weight != null);
+    // own bar scale per drill-down: country / index rows can move far more than
+    // the main rows (Korea +64 % YTD, 52W high +130 %) and ran past the right
+    // edge over their YTD figure on the main scale
+    const subData = Object.values(allSubLive[m.name] ?? {})
+      .filter(d => d && d.ytd != null && d.w52Low != null && d.w52High != null);
+    let sMin = Math.min(globalMin, ...subData.map(d => Math.min(d.ytd, d.w52Low)));
+    let sMax = Math.max(globalMax, ...subData.map(d => Math.max(d.ytd, d.w52High)));
+    sMin = Math.floor(sMin / 5) * 5 - (sMin < globalMin ? 5 : 0);
+    sMax = Math.ceil(sMax / 5) * 5 + (sMax > globalMax ? 5 : 0);
+    const subPos = v => ((v - sMin) / (sMax - sMin)) * 100;
 
     // Sortiert nach Gewicht (absteigend)
     const sorted = [...m.subMarkets].sort((a, b) => (b.weight || 0) - (a.weight || 0));
@@ -695,12 +707,12 @@
 
     const subLive = allSubLive[m.name] ?? {};
     sorted.forEach(s => {
-      inner += buildSubRow(s, hasData ? subLive[s.name] : null, maxWeight, hasWeights);
+      inner += buildSubRow(s, hasData ? subLive[s.name] : null, maxWeight, hasWeights, subPos);
     });
     return inner;
   }
 
-  function buildSubRow(s, data, maxWeight, hasWeights = true) {
+  function buildSubRow(s, data, maxWeight, hasWeights = true, pos = toPos) {
     const color     = CAT_COLORS['equity'];
     const w         = s.weight;
     const hasW      = w != null;
@@ -748,7 +760,7 @@
       <div class="sub-row" id="subrow-${s.ticker}">
         ${nameHTML}
         <div class="col-bars" style="padding:0 16px">
-          ${barsHTML(data.ytd, data.w52Low, data.w52High, color, true)}
+          ${barsHTML(data.ytd, data.w52Low, data.w52High, color, true, pos)}
         </div>
         ${ytdLabel(data.ytd)}
         <div style="width:28px"></div>

@@ -42,7 +42,6 @@ MAIN_MARKETS = [
     ("Global Equities",                   "ACWI",      "USD"),
     ("Global Equities Ex-US (MSCI W ex USA)", "EXUS.L", "USD"),
     ("Pacific ex Japan Equities",         "EPP",       "USD"),
-    ("Swiss Equities – Small Caps",       "CSSMIM.SW", "CHF"),
     ("UK Equities",                       "EWU",       "USD"),
     ("Swiss Equities (SPI)",              "CHSPI.SW",  "CHF"),
     ("Eurozone Equities (EURO STOXX 50)", "FEZ",       "USD"),

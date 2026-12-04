@@ -11,6 +11,15 @@ column (and the "Weights:" note) when no sub-market has a weight
 S&P 500); SPI → "Segment" (SMI / SPI Extra); Eurozone source was "MSCI EM
 Index" → "EURO STOXX 50 country weights". Global Equities (Factor / Style)
 also loses its empty weight column.
+- Same day, user's request: (1) **own bar scale per drill-down**
+  (`subPos` in `buildSubContent()`, passed to `barsHTML(..., pos)`): the
+  main scale only covered main rows, so Korea (YTD +64 %, 52W high
+  +130 %) ran past the right edge over its YTD figure; widening the main
+  scale instead would have squashed every main bar. A drill-down widens
+  its scale only when its rows go beyond the main one. (2) **Removed the
+  main row "Swiss Equities – Small Caps"** (`CSSMIM.SW`, = SPI Extra) from
+  `MAIN_MARKETS` and `data.js`: it duplicated "SPI Extra" in the SPI
+  drill-down (`SUB_MARKETS`, kept).
 
 ## Enam India tab — `enam.html`, set up 2026-11-30
 

@@ -71,7 +71,6 @@ const MARKETS = [
   },
   { name: "Global Equities Ex-US (MSCI W ex USA)", cat: "equity", ticker: "EXUS.L", tickerCcy: "USD" },
   { name: "Pacific ex Japan Equities",       cat: "equity",    ticker: "EPP",      tickerCcy: "USD" },
-  { name: "Swiss Equities – Small Caps",     cat: "equity",    ticker: "CSSMIM.SW",tickerCcy: "CHF" },
   { name: "UK Equities",                     cat: "equity",    ticker: "EWU",      tickerCcy: "USD" },
   {
     name: "Swiss Equities (SPI)", cat: "equity", ticker: "CHSPI.SW", tickerCcy: "CHF",

@@ -1,5 +1,17 @@
 # market-dashboard
 
+## YTD Dashboard drill-down labels — fixed 2026-12-04
+
+User: the US Equities (S&P 500) drill-down said "Country" / "Index Weight"
+although Nasdaq 100 and Russell 2000 are other indices. Cause: entries
+without `subMarketsLabel` / `subMarketsSource` fell back to the EM country
+defaults. `buildSubContent()` in index.html now hides the "Index Weight"
+column (and the "Weights:" note) when no sub-market has a weight
+(`hasWeights`). `data.js`: US → "Other US Index" (📈, not part of the
+S&P 500); SPI → "Segment" (SMI / SPI Extra); Eurozone source was "MSCI EM
+Index" → "EURO STOXX 50 country weights". Global Equities (Factor / Style)
+also loses its empty weight column.
+
 ## Enam India tab — `enam.html`, set up 2026-11-30
 
 New page (nav entry "Enam India" on all eight pages, after Impactfull), at

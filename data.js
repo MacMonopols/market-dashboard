@@ -35,6 +35,10 @@ const MARKETS = [
       { name: "Nasdaq 100",   ticker: "QQQ", flag: "💻", weight: null, note: "Invesco QQQ Trust (Nasdaq-100)" },
       { name: "Russell 2000", ticker: "IWM", flag: "📦", weight: null, note: "iShares Russell 2000 ETF"       },
     ],
+    // other US indices for comparison, not a breakdown of the S&P 500 (no weights)
+    subMarketsLabel: "Other US Index",
+    subMarketsIcon: "📈",
+    subMarketsSource: "Nasdaq 100 (QQQ) and Russell 2000 small caps (IWM), shown next to the S&P 500 — not part of it",
   },
   {
     name: "Magnificent 7", cat: "equity", ticker: "MAGS", tickerCcy: "USD",
@@ -75,10 +79,15 @@ const MARKETS = [
       { name: "SMI",       ticker: "CSSMI.SW",  flag: "🇨🇭", weight: null, note: "iShares SMI ETF (CHF)"       },
       { name: "SPI Extra", ticker: "CSSMIM.SW", flag: "🇨🇭", weight: null, note: "CS SPI Extra ETF (CHF)"      },
     ],
+    subMarketsLabel: "Segment",
+    subMarketsIcon: "🇨🇭",
+    subMarketsSource: "SMI = 20 largest Swiss stocks · SPI Extra = SPI without the SMI (mid and small caps)",
   },
   {
     name: "Eurozone Equities (EURO STOXX 50)", cat: "equity", ticker: "FEZ", tickerCcy: "USD",
     subMarketsWeightDate: "May 2026 (approx.)",
+    subMarketsIcon: "🇪🇺",
+    subMarketsSource: "EURO STOXX 50 country weights",
     subMarkets: [
       { name: "France",      ticker: "EWQ",  flag: "🇫🇷", weight: 36.2, note: "iShares MSCI France ETF"      },
       { name: "Germany",     ticker: "EWG",  flag: "🇩🇪", weight: 24.1, note: "iShares MSCI Germany ETF"     },

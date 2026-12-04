@@ -651,6 +651,8 @@
     const hasData   = LD !== null;
     const fetchedAt = LD?.fetchedAt ?? null;
     const maxWeight = Math.max(...m.subMarkets.map(s => s.weight ?? 0));
+    // groups like "Other US Index" or "Factor / Style" list related indices, not slices with a weight
+    const hasWeights = m.subMarkets.some(s => s.weight != null);
 
     // Sortiert nach Gewicht (absteigend)
     const sorted = [...m.subMarkets].sort((a, b) => (b.weight || 0) - (a.weight || 0));
@@ -665,9 +667,9 @@
 
     let inner = `
       <div class="sub-header">
-        ${icon} ${m.name} – ${label} Breakdown
+        ${icon} ${m.name} – ${hasWeights ? label + ' Breakdown' : label}
         <span class="fx-note">
-          Weights: ${src} (${m.subMarketsWeightDate || "current"}) &nbsp;·&nbsp; ${note}
+          ${hasWeights ? `Weights: ${src} (${m.subMarketsWeightDate || "current"})` : src} &nbsp;·&nbsp; ${note}
         </span>
       </div>
       <!-- Column headers -->
@@ -676,7 +678,7 @@
                   font-size:9.5px;font-weight:700;letter-spacing:.06em;
                   text-transform:uppercase;color:var(--text-muted);">
         <div style="width:160px;flex-shrink:0;">${label}</div>
-        <div style="width:110px;flex-shrink:0;">Index Weight</div>
+        ${hasWeights ? '<div style="width:110px;flex-shrink:0;">Index Weight</div>' : ''}
         <div style="flex:1;padding:0 16px;">YTD Return &nbsp;·&nbsp; 52W Range</div>
         <div style="width:62px;text-align:right;">YTD</div>
         <div style="width:28px;"></div>
@@ -693,18 +695,18 @@
 
     const subLive = allSubLive[m.name] ?? {};
     sorted.forEach(s => {
-      inner += buildSubRow(s, hasData ? subLive[s.name] : null, maxWeight);
+      inner += buildSubRow(s, hasData ? subLive[s.name] : null, maxWeight, hasWeights);
     });
     return inner;
   }
 
-  function buildSubRow(s, data, maxWeight) {
+  function buildSubRow(s, data, maxWeight, hasWeights = true) {
     const color     = CAT_COLORS['equity'];
     const w         = s.weight;
     const hasW      = w != null;
     const barPct    = hasW && maxWeight > 0 ? (w / maxWeight * 100).toFixed(1) : 0;
 
-    const weightHTML = `
+    const weightHTML = !hasWeights ? '' : `
       <div class="sub-weight-wrap">
         <div class="sub-weight-label">
           <span>${hasW ? w.toFixed(2) + '%' : '—'}</span>

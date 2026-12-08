@@ -455,6 +455,26 @@
   </div>
 </div>
 
+<!-- ── Foreign ownership of US equities (foreign_ownership.py, own script at the end) ── -->
+<div class="mktcap-card" id="fo-card" style="display:none">
+  <div class="mktcap-title">Foreign Ownership of US Equities — Buying or Price Gains?</div>
+  <div class="mktcap-date" id="fo-date"></div>
+  <div class="mktcap-body" style="align-items:flex-start;gap:28px;flex-wrap:wrap;">
+    <div><div class="mktcap-pct" id="fo-share" style="color:#6a4c93"></div><div class="mktcap-name" id="fo-share-label"></div></div>
+    <div><div class="mktcap-pct" id="fo-hold"></div><div class="mktcap-name" id="fo-hold-label"></div></div>
+    <div><div class="mktcap-pct" id="fo-split" style="color:#2a7f62"></div><div class="mktcap-name" id="fo-split-label"></div></div>
+    <div><div class="mktcap-pct" id="fo-mag7" style="color:#e67e22"></div><div class="mktcap-name" id="fo-mag7-label"></div></div>
+  </div>
+  <div class="spy-history-wrap">
+    <div class="range-btns" id="fo-range-btns"></div>
+    <div class="mktcap-name" style="margin:6px 0 2px;font-weight:700;">Share of US-issued equities held by foreign investors</div>
+    <svg id="fo-svg-share" width="900" height="220" viewBox="0 0 900 220"></svg>
+    <div class="mktcap-name" style="margin:10px 0 2px;font-weight:700;" id="fo-split-title"></div>
+    <svg id="fo-svg-split" width="900" height="220" viewBox="0 0 900 220"></svg>
+    <div class="spy-history-legend" id="fo-legend"></div>
+  </div>
+</div>
+
 <div class="footer" id="footer"></div>
 
 <script>document.write('<script src="live_data.js?' + Date.now() + '" onerror="window.LIVE_DATA=null"><\/script>');</script>
@@ -1010,6 +1030,120 @@
 
   if (LD?.fundFlows) renderFundFlows(LD.fundFlows);
 
+})();
+</script>
+<script>
+// Foreign ownership of US equities — own block so a failure here cannot stop the cards above
+(function () {
+  const LD = (typeof LIVE_DATA !== "undefined") ? LIVE_DATA : null;
+  const D = LD && LD.foreignOwnership;
+  if (!D || !D.quarters || D.quarters.length < 8) return;
+  document.getElementById('fo-card').style.display = '';
+  const Q = D.quarters, last = Q[Q.length - 1];
+  const qLabel = d => d.slice(0, 4) + ' Q' + Math.ceil(+d.slice(5, 7) / 3);
+  const tn = v => '$' + (v / 1000).toFixed(1) + 'T';
+  const sbn = v => (v >= 0 ? '+' : '−') + (Math.abs(v) >= 1000 ? '$' + (Math.abs(v) / 1000).toFixed(1) + 'T' : '$' + Math.abs(v).toFixed(0) + 'bn');
+  const at = d => { let r = Q[0]; Q.forEach(q => { if (q.date <= d) r = q; }); return r; };
+  document.getElementById('fo-date').textContent =
+    `As of ${D.asOf}${D.stale ? ' (cached — live fetch failed)' : ''} · data to ${qLabel(D.lastQuarter)} · Source: Fed Financial Accounts Z.1 (L.224 / F.224), via FRED`;
+  const tenY = at(`${+last.date.slice(0, 4) - 10}${last.date.slice(4)}`);
+  document.getElementById('fo-share').textContent = last.sharePct.toFixed(1) + '%';
+  document.getElementById('fo-share-label').textContent =
+    `foreign share of US equities, ${qLabel(last.date)} (${tenY.sharePct.toFixed(1)}% ten years earlier; peak ${D.peakShare.sharePct.toFixed(1)}% in ${qLabel(D.peakShare.date)})`;
+  document.getElementById('fo-hold').textContent = tn(last.holdingsBn);
+  document.getElementById('fo-hold-label').textContent = `held by foreign investors, of ${tn(last.usIssuedBn)} US-issued equities`;
+  const m7 = LD.mag7 && LD.mag7.usPct;
+  if (m7) {
+    document.getElementById('fo-mag7').textContent = '≈ ' + tn(last.holdingsBn * m7 / 100);
+    document.getElementById('fo-mag7-label').textContent =
+      `foreign holdings in the Mag 7 — ESTIMATE: holdings × Mag 7 share of the US market today (${m7}%), i.e. at index weights`;
+  }
+
+  const RANGES = [
+    { key: '5', label: '5 years', years: 5 }, { key: '10', label: '10 years', years: 10 },
+    { key: '20', label: '20 years', years: 20 }, { key: '1990', label: 'Since 1990', from: 1990 },
+    { key: 'all', label: 'All', from: +Q[0].date.slice(0, 4) },
+  ];
+  let range = '10';
+  try { range = localStorage.getItem('foRange') || '10'; } catch (e) {}
+  if (!RANGES.some(r => r.key === range)) range = '10';
+  const rb = document.getElementById('fo-range-btns');
+  rb.innerHTML = RANGES.map(r => `<button class="range-btn" data-k="${r.key}">${r.label}</button>`).join('');
+  rb.querySelectorAll('.range-btn').forEach(b => b.addEventListener('click', () => { range = b.dataset.k; draw(); }));
+
+  const txt = 'font-family="Helvetica Neue,Arial,sans-serif" font-size="9" fill="#6b7a8d"';
+  function chart(svgId, rows, series, fmt) {
+    const W = 900, H = 220, padL = 52, padR = 96, padT = 12, padB = 24;
+    const t = d => Date.parse(d + '-28');
+    const t0 = t(rows[0].date), t1 = t(rows[rows.length - 1].date);
+    const vals = [0]; series.forEach(s => rows.forEach(r => r[s.k] != null && vals.push(r[s.k])));
+    let lo = Math.min(...vals), hi = Math.max(...vals);
+    const span = hi - lo || 1;
+    const step = [0.5, 1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000, 10000, 20000].find(s => span / s <= 6) || 50000;
+    lo = Math.floor(lo / step) * step; hi = Math.ceil(hi / step) * step;
+    const x = d => padL + (W - padL - padR) * ((t(d) - t0) / ((t1 - t0) || 1));
+    const y = v => H - padB - (H - padT - padB) * ((v - lo) / ((hi - lo) || 1));
+    let h = '';
+    for (let g = lo; g <= hi + 1e-9; g += step)
+      h += `<line x1="${padL}" y1="${y(g).toFixed(1)}" x2="${W - padR}" y2="${y(g).toFixed(1)}" stroke="${Math.abs(g) < 1e-9 ? '#6b7a8d' : '#b0bac6'}" ${Math.abs(g) < 1e-9 ? '' : 'stroke-dasharray="3,3" opacity="0.5"'}/>` +
+           `<text x="${padL - 6}" y="${y(g).toFixed(1)}" text-anchor="end" dominant-baseline="middle" ${txt}>${fmt(g)}</text>`;
+    const y0 = +rows[0].date.slice(0, 4), y1 = +rows[rows.length - 1].date.slice(0, 4);
+    const ys = [1, 2, 5, 10].find(s => (y1 - y0) / s <= 12) || 10;
+    for (let yy = Math.ceil(y0 / ys) * ys; yy <= y1; yy += ys) {
+      const xx = x(`${yy}-01`);
+      if (xx < padL) continue;
+      h += `<text x="${xx.toFixed(1)}" y="${H - 8}" text-anchor="middle" ${txt}>${yy}</text>`;
+    }
+    const ends = [];
+    series.forEach(s => {
+      const pts = rows.filter(r => r[s.k] != null);
+      h += `<path d="${pts.map((r, i) => (i ? 'L' : 'M') + x(r.date).toFixed(1) + ',' + y(r[s.k]).toFixed(1)).join('')}" fill="none" stroke="${s.c}" stroke-width="${s.w || 1.8}"/>`;
+      const v = pts[pts.length - 1][s.k];
+      ends.push({ yy: y(v), s, v });
+    });
+    ends.sort((a, b) => a.yy - b.yy);
+    for (let k = 1; k < ends.length; k++) ends[k].yy = Math.max(ends[k].yy, ends[k - 1].yy + 12);
+    ends.forEach(e => h += `<text x="${W - padR + 4}" y="${e.yy.toFixed(1)}" dominant-baseline="middle" font-family="Helvetica Neue,Arial,sans-serif" font-size="10" font-weight="700" fill="${e.s.c}">${e.s.label(e.v)}</text>`);
+    document.getElementById(svgId).innerHTML = h;
+  }
+
+  function draw() {
+    try { localStorage.setItem('foRange', range); } catch (e) {}
+    rb.querySelectorAll('.range-btn').forEach(b => b.classList.toggle('active', b.dataset.k === range));
+    const r = RANGES.find(x => x.key === range);
+    const fromYear = r.years ? +last.date.slice(0, 4) - r.years : r.from;
+    const startDate = `${fromYear - 1}-12`;
+    let i0 = 0; Q.forEach((q, k) => { if (q.date <= startDate) i0 = k; });
+    const rows = Q.slice(i0);
+    chart('fo-svg-share', rows, [{ k: 'sharePct', c: '#6a4c93', w: 2, label: v => v.toFixed(1) + '%' }], g => g + '%');
+    // cumulative split of the change in holdings since the window start
+    let nb = 0, pr = 0, ot = 0;
+    const cum = rows.map((q, k) => {
+      if (k > 0 && q.netBuyBn != null) { nb += q.netBuyBn; pr += q.priceBn; ot += q.otherBn; }
+      return { date: q.date, nb, pr, chg: q.holdingsBn - rows[0].holdingsBn };
+    });
+    const fmtBn = g => (Math.abs(g) >= 1000 ? (g / 1000).toFixed(0) + 'T' : g.toFixed(0) + 'bn').replace('-', '−');
+    chart('fo-svg-split', cum, [
+      { k: 'chg', c: '#003a5c', w: 1.4, label: v => 'Total ' + sbn(v) },
+      { k: 'pr', c: '#8796a8', w: 1.8, label: v => 'Prices ' + sbn(v) },
+      { k: 'nb', c: '#2a7f62', w: 2.2, label: v => 'Buying ' + sbn(v) },
+    ], fmtBn);
+    const tot = cum[cum.length - 1];
+    const sharePct = tot.chg ? 100 * tot.nb / tot.chg : null;
+    document.getElementById('fo-split-title').textContent =
+      `Change in foreign holdings since ${qLabel(rows[0].date)}: net purchases vs price effect (cumulative)`;
+    document.getElementById('fo-split').textContent = sbn(tot.nb);
+    document.getElementById('fo-split-label').textContent =
+      `net foreign purchases since ${qLabel(rows[0].date)}, vs ${sbn(tot.pr)} from price gains` +
+      (sharePct != null && tot.chg > 0 ? ` — buying = ${sharePct.toFixed(0)}% of the ${sbn(tot.chg)} rise in holdings` : '');
+    document.getElementById('fo-legend').innerHTML =
+      `<span style="display:block;font-size:10.5px;color:var(--text-muted);line-height:1.5;max-width:820px;">
+        <strong style="color:#2a7f62">━ Net purchases</strong> (new money from abroad) ·
+        <strong style="color:#8796a8">━ Price effect</strong> (gains on stocks already held) ·
+        <strong style="color:#003a5c">━ Total change</strong> in foreign holdings (incl. small other changes).
+        Range buttons apply to both charts.<br>${D.note}</span>`;
+  }
+  draw();
 })();
 </script>
 </body>

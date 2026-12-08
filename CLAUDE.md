@@ -1,5 +1,29 @@
 # market-dashboard
 
+## Foreign ownership of US equities — last card on Expected Return, set up 2026-12-08
+
+User heard on a podcast that foreign money massively supported the US
+market / Mag 7 and asked to quantify it over time. `foreign_ownership.py`
+(`calc_foreign_ownership()` → `LD.foreignOwnership`), cache
+`foreign_ownership_cache.json` (git-ignored), stale on fallback. Card +
+own `<script>` block at the end of `expected-return.html`.
+- **Fed Z.1 via FRED, quarterly from 1952**: `BOGZ1LM263064105Q` foreign
+  holdings of US corporate equities (Q1 2026 ≈ $19.4T, checked on the FRED
+  page), `BOGZ1FU263064105Q` net purchases, `BOGZ1FR263064105Q`
+  revaluation. Share denominator = `BOGZ1LM893064105Q` (all corporate
+  equities in the accounts) − `BOGZ1LM263164100Q` (foreign equities incl.
+  fund shares held by US residents) — may slightly overstate the share.
+  FU units auto-checked against Δlevel ≈ flow + revaluation
+  (`flowScale` 1 or 0.25, ratio logged).
+- Page: tiles (share now / 10 y ago / peak, $ holdings, net purchases vs
+  price effect over the chosen window, Mag 7 ESTIMATE = holdings × LD.mag7
+  .usPct, i.e. index weights — no free per-stock source), range buttons
+  (`localStorage.foRange`: 5 / 10 / 20 y, since 1990, all), share chart and
+  cumulative buying vs price-effect chart.
+- **Not done**: Treasury TIC monthly flows by country (file format / access
+  not checked; FRED and Treasury blocked from the cloud session). Tested on
+  synthetic data only.
+
 ## YTD Dashboard drill-down labels — fixed 2026-12-04
 
 User: the US Equities (S&P 500) drill-down said "Country" / "Index Weight"

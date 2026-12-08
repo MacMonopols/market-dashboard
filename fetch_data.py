@@ -2194,6 +2194,21 @@ def main():
         print(f"⚠ failed: {e}")
         fund_flows = None
 
+    # 5m) Foreign ownership of US equities: share, net purchases vs price effect (Fed Z.1)
+    print("Foreign ownership of US equities (Z.1) ...", end=" ", flush=True)
+    try:
+        from foreign_ownership import calc_foreign_ownership
+        foreign_ownership = calc_foreign_ownership()
+        fq = foreign_ownership["quarters"][-1]
+        s10 = foreign_ownership["splits"].get("2010") or {}
+        print(f"OK {fq['sharePct']:.1f}% of US equities, ${fq['holdingsBn'] / 1000:.1f}T at {fq['date']}"
+              f" · since 2010: buying {s10.get('netBuyBn', 0):+,}bn vs prices {s10.get('priceBn', 0):+,}bn"
+              f" (flow units ×{foreign_ownership['flowScale']}, check {foreign_ownership['flowCheckRatio']})"
+              + (" [STALE]" if foreign_ownership["stale"] else ""))
+    except Exception as e:
+        print(f"⚠ failed: {e}")
+        foreign_ownership = None
+
     # 6) Output
     fetched_at = datetime.now().strftime("%d.%m.%Y %H:%M")
     out = {
@@ -2208,6 +2223,7 @@ def main():
         "expectedReturn":  expected_return,
         "regionalExpectedReturn": regional_er,
         "fundFlows":       fund_flows,
+        "foreignOwnership": foreign_ownership,
         "mag7":            mag7,
         "hyperscalerCapex": hyperscaler_capex,
         "hyperscalerFunding": hyperscaler_funding,

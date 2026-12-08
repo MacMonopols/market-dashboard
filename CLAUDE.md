@@ -1,5 +1,30 @@
 # market-dashboard
 
+## Foreign holdings of US federal debt — last card on Expected Return, set up 2026-12-08
+
+User's follow-up to the foreign equity ownership card. `foreign_debt.py`
+(`calc_foreign_debt()` → `LD.foreignDebt`), cache `foreign_debt_cache.json`
+(git-ignored), stale on fallback. Card + own `<script>` block at the end of
+`expected-return.html` (after the equity card).
+- **FRED**: `FDHBFIN` foreign holdings (quarterly from 1970; units differ
+  between FRED pages — billions vs millions — detected against
+  `FYGFDPUN`, `foreignUnitScale`), `FYGFDPUN` debt held by the public
+  (incl. the Fed), `WMTSECL1` NY Fed custody for foreign official accounts
+  (weekly, last Wednesday of each quarter; LOWER BOUND for official
+  holdings, optional).
+- **Treasury TIC "Major Foreign Holders"**: `slt_table5.txt` (replaced
+  `mfh.txt`, tried second). Format NOT seen from the cloud session:
+  `parse_tic_table()` reads "name + ≥3 numbers" rows after a month header
+  (one line, or month names + years on two lines), sets Grand Total and
+  "For. Official" apart. Parse failure → no country table, logged.
+  Countries = custodian country (UK, Belgium, Lux, Cayman hold for others).
+- Page: tiles (share now / 10 y ago / peak; $ holdings; share of NEW debt
+  bought by foreigners over 1 / 10 / 20 y; official custody % of foreign),
+  range buttons (`localStorage.fdRange`: 5 / 10 / 20 y / since 1970), share
+  chart (foreign + official custody, % of debt held by the public),
+  cumulative increase chart (debt vs foreign vs official), country table.
+- Tested on synthetic data only (FRED / Treasury blocked from the cloud).
+
 ## Foreign ownership of US equities — last card on Expected Return, set up 2026-12-08
 
 User heard on a podcast that foreign money massively supported the US

@@ -475,6 +475,36 @@
   </div>
 </div>
 
+<!-- ── Foreign holdings of US federal debt (foreign_debt.py, own script at the end) ── -->
+<div class="mktcap-card" id="fd-card" style="display:none">
+  <div class="mktcap-title">Foreign Holdings of US Federal Debt — Who Finances the Deficit?</div>
+  <div class="mktcap-date" id="fd-date"></div>
+  <div class="mktcap-body" style="align-items:flex-start;gap:28px;flex-wrap:wrap;">
+    <div><div class="mktcap-pct" id="fd-share" style="color:#6a4c93"></div><div class="mktcap-name" id="fd-share-label"></div></div>
+    <div><div class="mktcap-pct" id="fd-hold"></div><div class="mktcap-name" id="fd-hold-label"></div></div>
+    <div><div class="mktcap-pct" id="fd-new" style="color:#2a7f62"></div><div class="mktcap-name" id="fd-new-label"></div></div>
+    <div><div class="mktcap-pct" id="fd-off" style="color:#c0392b"></div><div class="mktcap-name" id="fd-off-label"></div></div>
+  </div>
+  <div class="spy-history-wrap">
+    <div class="range-btns" id="fd-range-btns"></div>
+    <div class="mktcap-name" style="margin:6px 0 2px;font-weight:700;">Share of federal debt held by the public</div>
+    <svg id="fd-svg-share" width="900" height="220" viewBox="0 0 900 220"></svg>
+    <div class="mktcap-name" style="margin:10px 0 2px;font-weight:700;" id="fd-cum-title"></div>
+    <svg id="fd-svg-cum" width="900" height="220" viewBox="0 0 900 220"></svg>
+    <div class="spy-history-legend" id="fd-legend"></div>
+  </div>
+  <div id="fd-countries" style="display:none;margin-top:14px;">
+    <div class="mktcap-name" style="font-weight:700;margin-bottom:4px;" id="fd-countries-title"></div>
+    <div style="overflow-x:auto;"><table class="fd-tbl" id="fd-countries-tbl"></table></div>
+  </div>
+</div>
+<style>
+  .fd-tbl { border-collapse: collapse; font-size: 12px; min-width: 420px; }
+  .fd-tbl th, .fd-tbl td { padding: 4px 10px; border-bottom: 1px solid var(--border); text-align: right; white-space: nowrap; }
+  .fd-tbl th:first-child, .fd-tbl td:first-child { text-align: left; }
+  .fd-tbl th { font-size: 10px; color: var(--text-muted); text-transform: uppercase; letter-spacing: .04em; }
+</style>
+
 <div class="footer" id="footer"></div>
 
 <script>document.write('<script src="live_data.js?' + Date.now() + '" onerror="window.LIVE_DATA=null"><\/script>');</script>
@@ -1144,6 +1174,136 @@
         Range buttons apply to both charts.<br>${D.note}</span>`;
   }
   draw();
+})();
+</script>
+<script>
+// Foreign holdings of US federal debt — own block (see foreign_debt.py)
+(function () {
+  const LD = (typeof LIVE_DATA !== "undefined") ? LIVE_DATA : null;
+  const D = LD && LD.foreignDebt;
+  if (!D || !D.quarters || D.quarters.length < 8) return;
+  document.getElementById('fd-card').style.display = '';
+  const Q = D.quarters, last = Q[Q.length - 1], W = D.windows;
+  const qLabel = d => d.slice(0, 4) + ' Q' + Math.ceil(+d.slice(5, 7) / 3);
+  const tn = v => '$' + (v / 1000).toFixed(1) + 'T';
+  const sbn = v => (v >= 0 ? '+' : '−') + (Math.abs(v) >= 1000 ? '$' + (Math.abs(v) / 1000).toFixed(1) + 'T' : '$' + Math.abs(v).toFixed(0) + 'bn');
+  const at = d => { let r = Q[0]; Q.forEach(q => { if (q.date <= d) r = q; }); return r; };
+  document.getElementById('fd-date').textContent =
+    `As of ${D.asOf}${D.stale ? ' (cached — live fetch failed)' : ''} · data to ${qLabel(D.lastQuarter)} · Sources: Treasury Bulletin and Fed H.4.1 via FRED` +
+    (D.countries ? ' · Treasury TIC Major Foreign Holders' : '');
+  const tenY = at(`${+last.date.slice(0, 4) - 10}${last.date.slice(4)}`);
+  document.getElementById('fd-share').textContent = last.sharePct.toFixed(1) + '%';
+  document.getElementById('fd-share-label').textContent =
+    `held by foreign investors, ${qLabel(last.date)} (${tenY.sharePct.toFixed(1)}% ten years earlier; peak ${D.peakShare.sharePct.toFixed(1)}% in ${qLabel(D.peakShare.date)})`;
+  document.getElementById('fd-hold').textContent = tn(last.foreignBn);
+  document.getElementById('fd-hold-label').textContent = `foreign holdings, of ${tn(last.publicBn)} federal debt held by the public`;
+  if (W['1y'] && W['10y']) {
+    document.getElementById('fd-new').textContent = (W['1y'].pct != null ? W['1y'].pct.toFixed(0) : '–') + '%';
+    document.getElementById('fd-new-label').textContent =
+      `of the new debt bought by foreigners in the last 12 months (${sbn(W['1y'].foreignIncBn)} of ${sbn(W['1y'].publicIncBn)}); ` +
+      `${W['10y'].pct != null ? W['10y'].pct.toFixed(0) : '–'}% over 10 years, ${W['20y'] && W['20y'].pct != null ? W['20y'].pct.toFixed(0) : '–'}% over 20`;
+  }
+  if (last.officialBn != null) {
+    document.getElementById('fd-off').textContent = last.officialOfForeignPct.toFixed(0) + '%';
+    document.getElementById('fd-off-label').textContent =
+      `of foreign holdings in official custody at the NY Fed (${tn(last.officialBn)}${D.peakOfficial ? `; peak ${tn(D.peakOfficial.officialBn)} in ${qLabel(D.peakOfficial.date)}` : ''}) — central banks, lower bound`;
+  }
+
+  const RANGES = [
+    { key: '5', label: '5 years', years: 5 }, { key: '10', label: '10 years', years: 10 },
+    { key: '20', label: '20 years', years: 20 }, { key: 'all', label: 'Since ' + Q[0].date.slice(0, 4), from: +Q[0].date.slice(0, 4) },
+  ];
+  let range = '20';
+  try { range = localStorage.getItem('fdRange') || '20'; } catch (e) {}
+  if (!RANGES.some(r => r.key === range)) range = '20';
+  const rb = document.getElementById('fd-range-btns');
+  rb.innerHTML = RANGES.map(r => `<button class="range-btn" data-k="${r.key}">${r.label}</button>`).join('');
+  rb.querySelectorAll('.range-btn').forEach(b => b.addEventListener('click', () => { range = b.dataset.k; draw(); }));
+
+  const txt = 'font-family="Helvetica Neue,Arial,sans-serif" font-size="9" fill="#6b7a8d"';
+  function chart(svgId, rows, series, fmt) {
+    const Wd = 900, H = 220, padL = 52, padR = 96, padT = 12, padB = 24;
+    const t = d => Date.parse(d + '-28');
+    const t0 = t(rows[0].date), t1 = t(rows[rows.length - 1].date);
+    const vals = [0]; series.forEach(s => rows.forEach(r => r[s.k] != null && vals.push(r[s.k])));
+    let lo = Math.min(...vals), hi = Math.max(...vals);
+    const span = hi - lo || 1;
+    const step = [0.5, 1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000, 10000, 20000].find(s => span / s <= 6) || 50000;
+    lo = Math.floor(lo / step) * step; hi = Math.ceil(hi / step) * step;
+    const x = d => padL + (Wd - padL - padR) * ((t(d) - t0) / ((t1 - t0) || 1));
+    const y = v => H - padB - (H - padT - padB) * ((v - lo) / ((hi - lo) || 1));
+    let h = '';
+    for (let g = lo; g <= hi + 1e-9; g += step)
+      h += `<line x1="${padL}" y1="${y(g).toFixed(1)}" x2="${Wd - padR}" y2="${y(g).toFixed(1)}" stroke="${Math.abs(g) < 1e-9 ? '#6b7a8d' : '#b0bac6'}" ${Math.abs(g) < 1e-9 ? '' : 'stroke-dasharray="3,3" opacity="0.5"'}/>` +
+           `<text x="${padL - 6}" y="${y(g).toFixed(1)}" text-anchor="end" dominant-baseline="middle" ${txt}>${fmt(g)}</text>`;
+    const y0 = +rows[0].date.slice(0, 4), y1 = +rows[rows.length - 1].date.slice(0, 4);
+    const ys = [1, 2, 5, 10].find(s => (y1 - y0) / s <= 12) || 10;
+    for (let yy = Math.ceil(y0 / ys) * ys; yy <= y1; yy += ys) {
+      const xx = x(`${yy}-01`);
+      if (xx >= padL) h += `<text x="${xx.toFixed(1)}" y="${H - 8}" text-anchor="middle" ${txt}>${yy}</text>`;
+    }
+    const ends = [];
+    series.forEach(s => {
+      const pts = rows.filter(r => r[s.k] != null);
+      if (!pts.length) return;
+      h += `<path d="${pts.map((r, i) => (i ? 'L' : 'M') + x(r.date).toFixed(1) + ',' + y(r[s.k]).toFixed(1)).join('')}" fill="none" stroke="${s.c}" stroke-width="${s.w || 1.8}"/>`;
+      ends.push({ yy: y(pts[pts.length - 1][s.k]), s, v: pts[pts.length - 1][s.k] });
+    });
+    ends.sort((a, b) => a.yy - b.yy);
+    for (let k = 1; k < ends.length; k++) ends[k].yy = Math.max(ends[k].yy, ends[k - 1].yy + 12);
+    ends.forEach(e => h += `<text x="${Wd - padR + 4}" y="${e.yy.toFixed(1)}" dominant-baseline="middle" font-family="Helvetica Neue,Arial,sans-serif" font-size="10" font-weight="700" fill="${e.s.c}">${e.s.label(e.v)}</text>`);
+    document.getElementById(svgId).innerHTML = h;
+  }
+
+  function draw() {
+    try { localStorage.setItem('fdRange', range); } catch (e) {}
+    rb.querySelectorAll('.range-btn').forEach(b => b.classList.toggle('active', b.dataset.k === range));
+    const r = RANGES.find(x => x.key === range);
+    const fromYear = r.years ? +last.date.slice(0, 4) - r.years : r.from;
+    let i0 = 0; Q.forEach((q, k) => { if (q.date <= `${fromYear - 1}-12`) i0 = k; });
+    const rows = Q.slice(i0);
+    chart('fd-svg-share', rows, [
+      { k: 'sharePct', c: '#6a4c93', w: 2, label: v => 'Foreign ' + v.toFixed(1) + '%' },
+      { k: 'officialSharePct', c: '#c0392b', w: 1.5, label: v => 'Official ' + v.toFixed(1) + '%' },
+    ], g => g + '%');
+    const b0 = rows[0];
+    const offStart = rows.find(q => q.officialBn != null);
+    const cum = rows.map(q => ({
+      date: q.date, pub: q.publicBn - b0.publicBn, fgn: q.foreignBn - b0.foreignBn,
+      off: q.officialBn != null && offStart ? q.officialBn - offStart.officialBn : null,
+    }));
+    const fmtBn = g => (Math.abs(g) >= 1000 ? (g / 1000).toFixed(0) + 'T' : g.toFixed(0) + 'bn').replace('-', '−');
+    chart('fd-svg-cum', cum, [
+      { k: 'pub', c: '#003a5c', w: 1.6, label: v => 'Debt ' + sbn(v) },
+      { k: 'fgn', c: '#6a4c93', w: 2, label: v => 'Foreign ' + sbn(v) },
+      { k: 'off', c: '#c0392b', w: 1.5, label: v => 'Official ' + sbn(v) },
+    ], fmtBn);
+    const e = cum[cum.length - 1];
+    document.getElementById('fd-cum-title').textContent =
+      `Increase since ${qLabel(b0.date)}: debt held by the public vs foreign holdings` +
+      (e.pub > 0 ? ` — foreigners took ${(100 * e.fgn / e.pub).toFixed(0)}% of it` : '');
+    document.getElementById('fd-legend').innerHTML =
+      `<span style="display:block;font-size:10.5px;color:var(--text-muted);line-height:1.5;max-width:820px;">
+        <strong style="color:#6a4c93">━ Foreign holdings</strong> ·
+        <strong style="color:#c0392b">━ Official custody at the NY Fed</strong> (central banks; series starts ${offStart ? qLabel(offStart.date) : 'n/a'}) ·
+        <strong style="color:#003a5c">━ Debt held by the public</strong>. Range buttons apply to both charts.<br>${D.note}</span>`;
+  }
+  draw();
+
+  const C = D.countries;
+  if (C && C.rows && C.rows.length) {
+    const tot = C.totalBn;
+    const f1 = v => v == null ? '–' : (v >= 0 ? '+' : '−') + Math.abs(v).toFixed(0);
+    document.getElementById('fd-countries-title').textContent =
+      `Main foreign holders, ${C.months[0]} ($bn, Treasury TIC)` + (tot ? ` — total ${tn(tot)}` : '') +
+      (C.officialBn && tot ? `, of which official ${(100 * C.officialBn / tot).toFixed(0)}%` : '');
+    document.getElementById('fd-countries-tbl').innerHTML =
+      `<tr><th>Country (custodian)</th><th>Holdings</th>${tot ? '<th>% of foreign</th>' : ''}<th>1 month</th><th>12 months</th></tr>` +
+      C.rows.slice(0, 12).map(r => `<tr><td>${r.country}</td><td>${r.latestBn.toFixed(0)}</td>` +
+        (tot ? `<td>${(100 * r.latestBn / tot).toFixed(1)}%</td>` : '') +
+        `<td>${f1(r.chg1Bn)}</td><td>${f1(r.chg12Bn)}</td></tr>`).join('');
+    document.getElementById('fd-countries').style.display = '';
+  }
 })();
 </script>
 </body>

@@ -2209,6 +2209,21 @@ def main():
         print(f"⚠ failed: {e}")
         foreign_ownership = None
 
+    # 5n) Foreign holdings of US federal debt: share, share of new debt, official custody, TIC countries
+    print("Foreign holdings of US federal debt ...", end=" ", flush=True)
+    try:
+        from foreign_debt import calc_foreign_debt
+        foreign_debt = calc_foreign_debt()
+        dq, dw = foreign_debt["quarters"][-1], foreign_debt["windows"]
+        print(f"OK {dq['sharePct']:.1f}% of debt held by the public, ${dq['foreignBn'] / 1000:.1f}T at {dq['date']}"
+              f" · share of new debt 1y {dw['1y']['pct']}% / 10y {dw['10y']['pct']}%"
+              f" · units ×{foreign_debt['foreignUnitScale']:g}"
+              f" · TIC countries: {'%d rows, %s' % (len(foreign_debt['countries']['rows']), foreign_debt['countries']['months'][0]) if foreign_debt['countries'] else 'none'}"
+              + (" [STALE]" if foreign_debt["stale"] else ""))
+    except Exception as e:
+        print(f"⚠ failed: {e}")
+        foreign_debt = None
+
     # 6) Output
     fetched_at = datetime.now().strftime("%d.%m.%Y %H:%M")
     out = {
@@ -2224,6 +2239,7 @@ def main():
         "regionalExpectedReturn": regional_er,
         "fundFlows":       fund_flows,
         "foreignOwnership": foreign_ownership,
+        "foreignDebt":     foreign_debt,
         "mag7":            mag7,
         "hyperscalerCapex": hyperscaler_capex,
         "hyperscalerFunding": hyperscaler_funding,

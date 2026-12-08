@@ -23,7 +23,12 @@ User's follow-up to the foreign equity ownership card. `foreign_debt.py`
   range buttons (`localStorage.fdRange`: 5 / 10 / 20 y / since 1970), share
   chart (foreign + official custody, % of debt held by the public),
   cumulative increase chart (debt vs foreign vs official), country table.
-- Tested on synthetic data only (FRED / Treasury blocked from the cloud).
+- **First live run (2026-12-08, user's log line)**: FDHBFIN came in
+  billions (`foreignUnitScale` 1000). Foreign share 29.7 % of debt held by
+  the public at 2026 Q1, $9.4T; share of NEW debt bought by foreigners
+  12.0 % over 1 y, 17.5 % over 10 y. TIC `slt_table5.txt` parsed: 20
+  country rows, latest month 2026-09 (one-line month header). Country rows
+  not yet checked on a screenshot (sub-total rows could slip through).
 
 ## Foreign ownership of US equities — last card on Expected Return, set up 2026-12-08
 

@@ -21,8 +21,16 @@ own `<script>` block at the end of `expected-return.html`.
   (`localStorage.foRange`: 5 / 10 / 20 y, since 1990, all), share chart and
   cumulative buying vs price-effect chart.
 - **Not done**: Treasury TIC monthly flows by country (file format / access
-  not checked; FRED and Treasury blocked from the cloud session). Tested on
-  synthetic data only.
+  not checked; FRED and Treasury blocked from the cloud session).
+- **First live run (2026-12-08, user's screenshots + log)**: flow check
+  ratio 1.0 (FU = quarterly amounts). Share 20.8 % at 2026 Q1 (17.9 % ten
+  years earlier, ~11.5 % in 2006, peak 21.3 % at 2025 Q4); holdings $18.9T
+  of $91.0T US-issued. 10 y: holdings +$13.6T = buying +$1.1T (8 %) +
+  prices +$11.3T; 20 y: +$16.8T = buying +$1.9T (11 %) + prices +$13.5T;
+  since 2010 (log): buying +$1.22T vs prices +$13.69T. Buying picked up from
+  2025 (~+$0.7T in ~5 quarters, read off the chart). Mag 7 estimate ≈ $5.7T.
+  Conclusion given to the user: foreigners "supported" the US market mainly
+  by staying invested (price gains), not by massive new money.
 
 ## YTD Dashboard drill-down labels — fixed 2026-12-04
 

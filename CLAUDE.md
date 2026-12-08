@@ -27,8 +27,11 @@ User's follow-up to the foreign equity ownership card. `foreign_debt.py`
   billions (`foreignUnitScale` 1000). Foreign share 29.7 % of debt held by
   the public at 2026 Q1, $9.4T; share of NEW debt bought by foreigners
   12.0 % over 1 y, 17.5 % over 10 y. TIC `slt_table5.txt` parsed: 20
-  country rows, latest month 2026-09 (one-line month header). Country rows
-  not yet checked on a screenshot (sub-total rows could slip through).
+  country rows, latest month 2026-09 (one-line month header). Checked on
+  the user's screenshot: clean country rows, total $9.2T, official 40 %.
+  2026-09: Japan 1,063 (−126 over 12 m), UK 986 (+123), China 564 (−135),
+  Belgium 508 (+44), Cayman 487 (+60), Canada 468, Luxembourg 445,
+  Ireland 345, France 332, Taiwan 291, Switzerland 289, Singapore 275.
 
 ## Foreign ownership of US equities — last card on Expected Return, set up 2026-12-08
 

@@ -174,6 +174,13 @@ LU3281045396**, vs **MSCI ACWI NR EUR**. `impactfull.py`
   labels pushed apart when close). Not yet run on live
   data (MSCI blocked from the cloud session): first Actions run fills it, the
   toggle hides while only ACWI is present.
+- **Third benchmark MSCI World Equal Weighted** (added 2026-12-11, user's
+  request): code **129857** (found via `indexmaster/description/indexes?...
+  &index_suite=W`), NETR EUR, key `worldew`, blue `#2a6fb0`; one more
+  `BENCHMARKS` entry, the page is generic. First run (to 9.12.2026): since
+  2020 fund 19.9 % vs World EW 9.0 % p.a. (ACWI 11.9, EM IMI 7.3), beta
+  1.02, TE 10.0 %, IR 1.11; YTD +12.7 vs +18.9 %; since launch +9.2 vs
+  +17.3 %.
 - At 2026-11-23: NAV 101.30; MTD −9.8 % vs −3.1 %; YTD +6.6 % vs +13.4 %;
   since launch +3.3 % vs +14.9 %; since 2020 track 21.0 % vs 12.3 % p.a.
   (to Oct), beta 1.12, TE 8.3 %, IR 1.05.

@@ -38,6 +38,11 @@ Second benchmark (added 2026-11-26, user's request): MSCI Emerging Markets
   returns, stats and periods in `benchmarks`; the top-level bench / stats /
   periods keys stay = MSCI ACWI. A failed EM IMI fetch only drops that entry.
 
+Third benchmark (added 2026-12-11, user's request): MSCI World Equal Weighted
+  (129857) NETR in EUR, same endpoint — every MSCI World stock at the same
+  weight at each quarterly rebalance, i.e. without the megacap concentration.
+  Code found via indexmaster/description/indexes?...&index_suite=W.
+
 Cache impactfull_cache.json (git-ignored), stale: true on fallback.
 """
 
@@ -61,6 +66,7 @@ BENCH_CODE = "892400"
 BENCHMARKS = [
     ("acwi", "ACWI", "MSCI ACWI NR EUR", "892400"),
     ("emimi", "EM IMI", "MSCI Emerging Markets IMI NR EUR", "664220"),
+    ("worldew", "World EW", "MSCI World Equal Weighted NR EUR", "129857"),
 ]
 TRACK_START = "2019-12-31"            # base date of the track (= 100)
 FACTSHEET_LABEL = "Impactfull monthly teaser, data as of 30.10.2026"

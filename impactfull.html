@@ -421,7 +421,7 @@
   <div class="sig-note" id="imp-note"></div>
 </div>
 
-<div class="footer">Personal use. Not investment advice. Fund track hand-entered in <code>FACTSHEET_MONTHLY</code> (<code>impactfull.py</code>), live NAV, MSCI ACWI and MSCI EM IMI from <code>live_data.js</code>.</div>
+<div class="footer">Personal use. Not investment advice. Fund track hand-entered in <code>FACTSHEET_MONTHLY</code> (<code>impactfull.py</code>), live NAV, MSCI ACWI, EM IMI and World Equal Weighted from <code>live_data.js</code>.</div>
 
 <script>document.write('<script src="live_data.js?' + Date.now() + '" onerror="window.LIVE_DATA=null"><\/script>');</script>
 <script>
@@ -434,7 +434,7 @@
   if (!D) return;
 
   const FUND_C = '#1f5c3f', GREY = '#8796a8';
-  const BCOL = { acwi: '#E04822', emimi: '#6a4c93' };
+  const BCOL = { acwi: '#E04822', emimi: '#6a4c93', worldew: '#2a6fb0' };
   // one entry per benchmark (older caches only have the top-level ACWI keys)
   const BENCHES = D.benchmarks && D.benchmarks.length ? D.benchmarks : [{
     key: 'acwi', short: 'ACWI', name: 'MSCI ACWI NR EUR', bench: D.bench,
@@ -643,7 +643,7 @@
     `<b>Fact sheet check:</b> its monthly table compounds to <b>${pct(S.si.cum)}</b> since Jan 2020 (${pct(S.si.ann)} p.a.), ` +
     `while its headline shows ITD +${H.itd.toFixed(1)} % / ${H.annSI.toFixed(1)} % p.a. — the monthly figures and each yearly total agree, the headline does not. ` +
     (B.key === 'acwi' ? `MSCI ACWI matches (${pct(S.si.benchCum)} vs +${H.benchItd.toFixed(1)} %). `
-      : `MSCI ACWI matches the fact sheet's benchmark (+${H.benchItd.toFixed(1)} %); MSCI EM IMI (${pct(S.si.benchCum)}) is our addition, not on the fact sheet. `) +
+      : `MSCI ACWI matches the fact sheet's benchmark (+${H.benchItd.toFixed(1)} %); ${B.name.replace(' NR EUR', '')} (${pct(S.si.benchCum)}) is our addition, not on the fact sheet. `) +
     `Since launch covers only ${S.launch ? S.launch.months : 0} months: annualized figures and capture ratios there are not meaningful. ` +
     `Return / volatility has no risk-free rate (not the fact sheet's Sharpe).` +
     ((D.factsheetCheck || []).length ? `<br><b>NAV vs fact sheet:</b> ` + D.factsheetCheck.map(c =>

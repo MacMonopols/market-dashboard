@@ -280,6 +280,7 @@
       font-weight: 600;
       margin-top: 2px;
     }
+    .mktcap-name.stock { max-width: 150px; }
     .mktcap-val {
       font-size: 11px;
       color: var(--text-muted);
@@ -411,7 +412,7 @@
   <div class="mktcap-title">World Market Capitalisation</div>
   <div class="mktcap-date" id="mktcap-date"></div>
   <div id="mktcap-back-wrap" style="display:none">
-    <button class="back-btn" onclick="renderWorldLevel1()">← Back</button>
+    <button class="back-btn" onclick="mktcapBack()">← Back</button>
   </div>
   <div class="mktcap-body">
     <div class="donut-wrap">
@@ -841,8 +842,9 @@
              onclick="(${onClickFn.toString()})(${clickArg})">
           <div class="mktcap-swatch" style="background:${seg.color}"></div>
           <div class="mktcap-info">
-            <div class="mktcap-pct" style="color:${seg.color}">${(seg.pct/total*100).toFixed(0)}%</div>
-            <div class="mktcap-name">${(seg.flag||'')} ${seg.name}</div>
+            <div class="mktcap-pct" style="color:${seg.color}">${(seg.pct/total*100).toFixed(seg.digits || 0)}%</div>
+            <div class="mktcap-name${seg.stock ? ' stock' : ''}">${(seg.flag||'')} ${seg.name}</div>
+            ${seg.sub ? `<div class="mktcap-val">${seg.sub}</div>` : ''}
             ${seg.trillions != null ? `<div class="mktcap-val">$${seg.trillions.toFixed(1)}T</div>` : ''}
           </div>
         </div>`;
@@ -859,7 +861,15 @@
     legend.innerHTML = legendHtml;
   }
 
+  // Back button: stock level → country level → regions
+  window.mktcapBack = function() {
+    const st = window._mktcapDrill;
+    if (st && st.country != null) renderWorldDrilldown(st.regionIdx);
+    else renderWorldLevel1();
+  };
+
   function renderWorldLevel1() {
+    window._mktcapDrill = null;
     const wmc     = LD.worldMktCap;
     const backWrap = document.getElementById('mktcap-back-wrap');
     backWrap.style.display = 'none';
@@ -943,6 +953,8 @@
                     : acwi.source ? 'stockanalysis.com fallback, approx.'
                     : 'unavailable';
       dateLabel = `${region.name} · Country weights from MSCI ACWI holdings (${srcNote}, ${acwi.asOf || '—'})`;
+      if (segments.some(sg => countryEntry(sg.name)?.topHoldings?.length))
+        dateLabel += ' · Click a country for its largest stocks';
     }
 
     document.getElementById('mktcap-back-wrap').style.display = '';
@@ -960,15 +972,76 @@
     const segs   = segments.map(s => ({
       ...s,
       trillions: +(totalT * s.pct / 100).toFixed(1),
+      tRaw: totalT * s.pct / 100,
     }));
 
+    window._mktcapDrill = { regionIdx: i, segs, country: null };
     renderDonut('mktcap-svg', 'mktcap-legend', segs,
       [[`$${totalT.toFixed(1)}T`, 13, 700, '#1a2533'],
        [region.name.split(' ')[0], 8, 400, '#6b7a8d']],
-      function() {}
+      function(k) { renderCountryDrilldown(k); }
     );
   }
   window.renderWorldDrilldown = renderWorldDrilldown;
+
+  function countryEntry(name) {
+    const acwi = LD.acwiCountryWeights;
+    return acwi && acwi.countries ? acwi.countries.find(c => c.name === name) : null;
+  }
+
+  // iShares names are upper case: title-case them, keep short codes
+  // (SAP, BHP, HSBC …) and a few known acronyms upper case.
+  const KEEP_UPPER = new Set(["ASML", "LVMH", "HSBC", "HDFC", "ICICI", "ASE", "ABB", "UBS",
+                              "BHP", "SAP", "BP", "SK", "KB", "CSL", "ANZ", "ING", "ABN", "AMRO",
+                              "BYD", "TSMC", "BNP", "AXA", "DSV", "CIA", "ITAU", "OTP", "PKO"]);
+  const KEEP_LOWER = new Set(["OF", "AND", "THE", "DE", "DO", "DA", "DI", "LA", "LE", "DU", "DEL", "FOR"]);
+  const fmtUsd = t => t >= 0.1 ? '$' + t.toFixed(t >= 1 ? 1 : 2) + 'T' : '$' + Math.round(t * 1000) + 'bn';
+  function prettyName(n) {
+    return n.split(' ').map((w, j) => {
+      if (KEEP_UPPER.has(w) || (w.length <= 3 && !/[AEIOU]/.test(w))) return w;
+      if (j > 0 && KEEP_LOWER.has(w)) return w.toLowerCase();
+      return w.charAt(0) + w.slice(1).toLowerCase();
+    }).join(' ').replace(/\.com\b/i, '.com');
+  }
+
+  // Level 3: largest stocks of one country (LD.acwiCountryWeights
+  // .countries[].topHoldings, from the iShares ACWI holdings — see
+  // _acwi_top_holdings_by_country() in fetch_data.py).
+  function renderCountryDrilldown(k) {
+    const st = window._mktcapDrill;
+    if (!st || !st.segs[k]) return;
+    const seg = st.segs[k];
+    const c = countryEntry(seg.name);
+    if (!c || !c.topHoldings || !c.topHoldings.length) return;
+
+    const palette = ["#003a5c", "#1a5c80", "#347da3", "#4e9ec6", "#68bfe9",
+                     "#82c8dc", "#9cd1cf", "#b6dac2", "#c8e3d5", "#dcefe0"];
+    const countryT = seg.tRaw;
+    const segs = c.topHoldings.map((h, j) => ({
+      name: prettyName(h.name), pct: h.pctOfCountry, color: palette[j % palette.length],
+      digits: h.pctOfCountry < 10 ? 1 : 0, stock: true,
+      sub: `${countryT != null ? fmtUsd(countryT * h.pctOfCountry / 100) + ' · ' : ''}${h.pctOfAcwi.toFixed(2)}% of ACWI`,
+    }));
+    const restPct = 100 - c.topHoldings.reduce((s, h) => s + h.pctOfCountry, 0);
+    const nRest = (c.nHoldings || 0) - c.topHoldings.length;
+    if (restPct > 0.05) segs.push({
+      name: `Other ${nRest > 0 ? nRest + ' ' : ''}stocks`, pct: restPct, color: "#c0c8d0",
+      digits: 0, stock: true,
+      sub: countryT != null ? fmtUsd(countryT * restPct / 100) : '',
+    });
+
+    st.country = k;
+    const acwi = LD.acwiCountryWeights;
+    document.getElementById('mktcap-date').textContent =
+      `${seg.flag || ''} ${seg.name} · ${c.pct.toFixed(1)}% of MSCI ACWI · Largest stocks, weight within the country `
+      + `(share classes merged) · iShares ACWI holdings, ${acwi.asOf || '—'} · $ = country total × weight`;
+    renderDonut('mktcap-svg', 'mktcap-legend', segs,
+      [[countryT != null ? `$${countryT.toFixed(1)}T` : `${c.pct.toFixed(1)}%`, 13, 700, '#1a2533'],
+       [seg.name.length > 14 ? seg.name.split(' ')[0] : seg.name, 8, 400, '#6b7a8d']],
+      function() {}
+    );
+  }
+  window.renderCountryDrilldown = renderCountryDrilldown;
 
   if (LD?.worldMktCap) {
     document.getElementById('mktcap-card').style.display = '';

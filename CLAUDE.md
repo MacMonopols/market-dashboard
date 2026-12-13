@@ -1,5 +1,27 @@
 # market-dashboard
 
+## World Market Cap donut — country → largest stocks drill-down, set up 2026-12-13
+
+User's request: in the International Developed / Emerging Markets drill-down
+of the World Market Capitalisation donut (`longterm.html`), click a country
+to see its largest stocks. `_acwi_top_holdings_by_country()` in
+`fetch_data.py` (called from `calc_acwi_country_weights()`, ishares source
+only — the stockanalysis fallback has no country field) adds `nHoldings` and
+`topHoldings` (top 10: `name`, `symbol`, `sector`, `pctOfCountry`,
+`pctOfAcwi`) to each entry of `LD.acwiCountryWeights.countries`. Equity rows
+only; weights from the CSV's Market Value (weight column has 2 decimals).
+`_parse_ishares_csv()` now also keeps `market_value`, `asset_class`,
+`sector`. Share classes merged by a name heuristic (`_acwi_company_key`
+drops CLASS / A / H / PREF / LTD / SA … words, then `_acwi_merge_prefix_keys`
+merges e.g. "PETROLEO BRASILEIRO" into "... PETROBRAS"); display name =
+largest line minus trailing class / legal-form words. Page: level 3 =
+`renderCountryDrilldown()` (top 10 + "Other n stocks", $ = country $ ×
+weight, % of ACWI), Back = `mktcapBack()` (stock → country → regions),
+`prettyName()` title-cases iShares' upper-case names (`KEEP_UPPER`
+whitelist). US Market keeps its sector level + S&P top 10. Checked live
+(2026-12-13): Taiwan TSMC 57 %, Korea Samsung (classes merged) 37 % + SK
+Hynix 27 %, Switzerland Roche 16 / Novartis 14 / Nestlé 13 %.
+
 ## Foreign holdings of US federal debt — last card on Expected Return, set up 2026-12-08
 
 User's follow-up to the foreign equity ownership card. `foreign_debt.py`

@@ -12,6 +12,7 @@ import json
 import os
 import csv
 import io
+import re
 import requests
 from datetime import datetime, timezone, timedelta
 from hyperscaler_capex import fetch_hyperscaler_capex
@@ -937,11 +938,21 @@ def _parse_ishares_csv(raw_text):
             weight = float(weight_raw)
         except ValueError:
             continue
+        try:
+            mv = float((row.get("Market Value") or "").replace(",", ""))
+        except ValueError:
+            mv = None
         holdings.append({
-            "symbol":     ticker,
-            "name":       (row.get("Name") or "").strip(),
-            "weight_pct": weight,
-            "country":    (row.get("Location") or "").strip() or None,
+            "symbol":      ticker,
+            "name":        (row.get("Name") or "").strip(),
+            "weight_pct":  weight,
+            "country":     (row.get("Location") or "").strip() or None,
+            # Extra fields (ishares only), used by the per-country stock
+            # drill-down in calc_acwi_country_weights(): the weight column
+            # has only 2 decimals, market value gives exact shares.
+            "market_value": mv,
+            "asset_class": (row.get("Asset Class") or "").strip() or None,
+            "sector":      (row.get("Sector") or "").strip() or None,
         })
     return holdings or None
 
@@ -1142,6 +1153,94 @@ def _lookup_country(symbol):
     _country_lookup_cache[symbol] = country
     return country
 
+ACWI_TOP_HOLDINGS_PER_COUNTRY = 10
+# Words dropped when matching share classes / lines of one company in the
+# iShares names ("ALPHABET CLASS A" / "CLASS C", Chinese "A" / "H" lines,
+# "PETROLEO BRASILEIRO PREF SA" / "... SA PETROBRAS", "SAMSUNG ELECTRONICS
+# LTD" / "... NON VOTING PRE"). See _acwi_company_key().
+_ACWI_NAME_NOISE = {"CLASS", "CL", "A", "B", "C", "H", "N", "SA", "AG", "NV",
+                    "PLC", "LTD", "INC", "CORP", "CO", "PREF", "PRF", "PRE",
+                    "NON", "VOTING", "VOTE", "SH", "ADR"}
+
+def _acwi_company_key(name):
+    return " ".join(w for w in name.upper().split() if w not in _ACWI_NAME_NOISE)
+
+def _acwi_display_name(name):
+    """Drop trailing class / legal-form words for display ("SIEMENS N AG"
+    → "SIEMENS", "META PLATFORMS CLASS A" → "META PLATFORMS")."""
+    words = name.split()
+    while len(words) > 1 and words[-1].upper() in _ACWI_NAME_NOISE | {"PS", "PAR", "INC."}:
+        words.pop()
+    if len(words) > 1 and words[-1].upper() == "CLASS":
+        words.pop()
+    return " ".join(words)
+
+def _acwi_merge_prefix_keys(names):
+    """Merge lines whose key is the other's leading words (min. 2 words),
+    e.g. "PETROLEO BRASILEIRO" into "PETROLEO BRASILEIRO PETROBRAS".
+    Within one country only."""
+    keys = sorted(names, key=lambda k: len(k.split()))
+    for short in keys:
+        if short not in names or len(short.split()) < 2:
+            continue
+        for long_ in keys:
+            if long_ != short and long_ in names and long_.startswith(short + " "):
+                a, b = names.pop(short), names[long_]
+                if a["v"] > b["v"]:
+                    b["name"], b["symbol"], b["sector"] = a["name"], a["symbol"], a["sector"]
+                b["v"] += a["v"]
+                break
+    return names
+
+def _acwi_top_holdings_by_country(holdings, top_n=ACWI_TOP_HOLDINGS_PER_COUNTRY):
+    """
+    Largest stocks per country from the iShares ACWI holdings (equity rows
+    only — cash, FX and futures are dropped), for the country drill-down of
+    the World Market Cap donut. Share classes / lines of one company are
+    merged by a name heuristic (_acwi_company_key, prefix merge). Weights are computed from market value (the CSV's weight
+    column has only 2 decimals, too coarse for small EM names):
+    `pctOfCountry` = share of the country's equity holdings, `pctOfAcwi` =
+    share of all ACWI equity holdings. Returns {country: {"nHoldings": n,
+    "topHoldings": [...]}}.
+    """
+    eq = [h for h in holdings
+          if (h.get("asset_class") or "Equity") == "Equity" and h.get("country")
+          and h["country"] != "-"]
+    use_mv = all(h.get("market_value") is not None for h in eq)
+    val = (lambda h: h["market_value"]) if use_mv else (lambda h: h["weight_pct"])
+    total_all = sum(val(h) for h in eq) or 1.0
+
+    by_country = {}
+    for h in eq:
+        country = "South Korea" if h["country"] == "Korea (South)" else h["country"]
+        names = by_country.setdefault(country, {})
+        key = _acwi_company_key(h["name"] or "") or h["symbol"]
+        e = names.get(key)
+        if e is None:
+            e = names[key] = {"name": h["name"] or h["symbol"], "symbol": h["symbol"],
+                              "sector": h.get("sector"), "v": 0.0, "top": 0.0}
+        e["v"] += val(h)
+        if val(h) > e["top"]:   # display name / symbol of the largest line
+            e["name"], e["symbol"], e["sector"], e["top"] = (
+                h["name"] or h["symbol"], h["symbol"], h.get("sector"), val(h))
+
+    out = {}
+    for country, names in by_country.items():
+        _acwi_merge_prefix_keys(names)
+        total_c = sum(e["v"] for e in names.values()) or 1.0
+        ranked = sorted(names.values(), key=lambda e: e["v"], reverse=True)[:top_n]
+        out[country] = {
+            "nHoldings": len(names),
+            "topHoldings": [{
+                "name":         _acwi_display_name(e["name"]),
+                "symbol":       e["symbol"],
+                "sector":       e["sector"],
+                "pctOfCountry": round(e["v"] / total_c * 100, 2),
+                "pctOfAcwi":    round(e["v"] / total_all * 100, 3),
+            } for e in ranked],
+        }
+    return out
+
 def calc_acwi_country_weights():
     """
     MSCI ACWI country weights, recomputed every run from the iShares ACWI
@@ -1197,6 +1296,11 @@ def calc_acwi_country_weights():
         ({"name": name, "pct": round(w / total_pct * 100, 2)} for name, w in totals.items()),
         key=lambda c: c["pct"], reverse=True,
     )
+    if data["source"] == "ishares":
+        tops = _acwi_top_holdings_by_country(holdings)
+        for c in countries:
+            if c["name"] in tops:
+                c.update(tops[c["name"]])
     return {
         "asOf":      datetime.now().strftime("%Y-%m-%d"),
         "source":    data["source"],

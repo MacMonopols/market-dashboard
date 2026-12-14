@@ -111,7 +111,7 @@ const LIVE_DATA = {
       "etfProxy": true,
       "ticker": "VNQ"
     },
-    "Swiss Real Estate (SXI Broad)": {
+    "Swiss Real Estate (Equity + Fonds)": {
       "ytd": -1.98,
       "w52Low": -4.25,
       "w52High": 4.86,

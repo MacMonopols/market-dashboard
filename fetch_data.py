@@ -47,7 +47,7 @@ MAIN_MARKETS = [
     ("Swiss Equities (SPI)",              "CHSPI.SW",  "CHF"),
     ("Eurozone Equities (EURO STOXX 50)", "FEZ",       "USD"),
     ("US Real Estate (Equities)",         "VNQ",       "USD"),
-    ("Swiss Real Estate (SXI Broad)",     "SRFCHA.SW", "CHF"),
+    ("Swiss Real Estate (Equity + Fonds)", "SRFCHA.SW", "CHF"),
     ("European Real Estate (Equities)",   "IPRP.AS",   "EUR"),
     # RWX (SPDR DJ INTERNATIONAL Real Estate) tracks ex-US real estate broadly
     # (Europe/Asia/Australia/Canada mixed) per its own index methodology, not

@@ -99,7 +99,7 @@ const MARKETS = [
   },
   // ── Real Estate ──────────────────────────────────────────────────────────
   { name: "US Real Estate (Equities)",       cat: "re",        ticker: "VNQ",      tickerCcy: "USD" },
-  { name: "Swiss Real Estate (SXI Broad)",   cat: "re",        ticker: "SRFCHA.SW",tickerCcy: "CHF" },
+  { name: "Swiss Real Estate (Equity + Fonds)", cat: "re",        ticker: "SRFCHA.SW",tickerCcy: "CHF" },
   { name: "European Real Estate (Equities)", cat: "re",        ticker: "IPRP.AS",  tickerCcy: "EUR" },
   { name: "Asian Real Estate (Equities)",    cat: "re",        ticker: "IASP.L",   tickerCcy: "USD" },
   // ── Commodities / Gold ───────────────────────────────────────────────────

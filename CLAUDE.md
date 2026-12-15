@@ -203,6 +203,10 @@ LU3281045396**, vs **MSCI ACWI NR EUR**. `impactfull.py`
   2020 fund 19.9 % vs World EW 9.0 % p.a. (ACWI 11.9, EM IMI 7.3), beta
   1.02, TE 10.0 %, IR 1.11; YTD +12.7 vs +18.9 %; since launch +9.2 vs
   +17.3 %.
+- **Fourth benchmark MSCI ACWI Equal Weighted** (added 2026-12-11, user's
+  request): code **129859**, key `acwiew`, gold `#c9a227`. First run: since
+  2020 fund 19.9 % vs ACWI EW 6.7 % p.a., beta 1.12, TE 10.3 %, IR 1.28;
+  YTD +12.7 vs +12.9 %; since launch +9.2 vs +11.8 %.
 - At 2026-11-23: NAV 101.30; MTD −9.8 % vs −3.1 %; YTD +6.6 % vs +13.4 %;
   since launch +3.3 % vs +14.9 %; since 2020 track 21.0 % vs 12.3 % p.a.
   (to Oct), beta 1.12, TE 8.3 %, IR 1.05.

@@ -2424,7 +2424,14 @@ def main():
             us_fcf = {"smooth": expected_return["expectedFcfSmooth"][-1],
                       "reversion": (expected_return.get("expectedFcfReversion") or [None])[-1],
                       "ahp": expected_return.get("ahpToday")}
-        regional_er = calc_regional_expected_return(us_infl, us_10y, us_fcf)
+        # USA CAPE = live Shiller CAPE (multpl) vs its 30-year mean, not Siblis
+        us_cape = None
+        cape = (valuation_raw or {}).get("cape") or {}
+        if len(cape) >= 360:
+            ks = sorted(cape)
+            last30 = [cape[k] for k in ks[-360:]]
+            us_cape = (ks[-1], round(cape[ks[-1]], 1), round(sum(last30) / len(last30), 1))
+        regional_er = calc_regional_expected_return(us_infl, us_10y, us_fcf, us_cape)
         print("OK " + ", ".join(f"{r['key']} {r['erConstantPct']:.1f}% (DY {r['divYieldPct']}%, {r['divYieldSource']})"
                                  for r in regional_er["regions"]))
     except Exception as e:

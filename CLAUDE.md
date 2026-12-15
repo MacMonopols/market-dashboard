@@ -596,6 +596,13 @@ IRLTLT01CHM156N) for the premium.
   in CHF views the red tick is the CH 10Y for every region.
 - **CAPE**: hand-entered in `CAPE_SNAPSHOT` each quarter (Siblis /
   Research Affiliates); Switzerland has no reference level → no reversion.
+  **USA since 2026-12-15 (user's request)**: live Shiller CAPE from the
+  valuation card's multpl table (last month, may be partial) vs its own
+  30-year mean, passed as `us_cape` by fetch_data.py; Siblis USA (35.9 /
+  20y avg 24.1) is only the fallback. Reason: an article quoted CAPE ~38,
+  30y avg ~29, dot-com peak 44 — our Shiller data gives 36.4 (Nov 2026),
+  29.0 and 44.2 (Dec 1999), while Siblis' level is lower (35.9 vs Shiller
+  40.4 in Sept 2026). Reversion adj USA: −2.3 %/yr (was −4.0 with Siblis).
 - **Why no historical lines**: Gordon per country on the JST Macrohistory
   Database (R6, 1870-2020) failed outside the US (trailing dividend growth
   unstable, R² 0.0-0.3; Swiss series has 1926-59 gaps and implausible

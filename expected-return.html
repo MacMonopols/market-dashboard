@@ -843,7 +843,7 @@
     document.getElementById('regional-er-card').style.display = '';
     const R = data.regions;
     document.getElementById('regional-er-date').textContent =
-      `As of ${data.asOf}${data.stale && data.stale.length ? ' (some inputs cached)' : ''} · nominal, in each region's currency · CAPE snapshot ${data.capeSnapshot.asOf} (hand-entered)`;
+      `As of ${data.asOf}${data.stale && data.stale.length ? ' (some inputs cached)' : ''} · nominal, in each region's currency · ${data.capeSnapshot.usLive ? 'USA CAPE live (Shiller), other regions' : 'CAPE'} snapshot ${data.capeSnapshot.asOf} (hand-entered)`;
     const f = (v, d = 1) => v == null ? '—' : v.toFixed(d) + '%';
     const sg = v => v == null ? '—' : (v > 0 ? '+' : '') + v.toFixed(1) + ' pt';
     const th = 'style="text-align:right;padding:5px 8px;border-bottom:1px solid var(--border);color:var(--text-muted);font-weight:600;font-size:11px;"';

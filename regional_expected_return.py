@@ -21,8 +21,10 @@ style, for each region:
 - Expected inflation: Cleveland Fed 10y expectations for USD regions (FRED
   EXPINF10YR; regions measured in USD take USD inflation, i.e. PPP), a fixed
   assumption for CHF (SNB price stability = 0-2 %).
-- CAPE and reference level: entered by hand each quarter in CAPE_SNAPSHOT
-  (Siblis Research / Research Affiliates); no free CAPE history by region.
+- CAPE and reference level: USA = Shiller CAPE (multpl.com, live, passed in
+  by fetch_data.py as us_cape) vs its own 30-year mean; other regions entered
+  by hand each quarter in CAPE_SNAPSHOT (Siblis Research / Research
+  Affiliates); no free CAPE history by region.
 - Local 10y government yields for the equity-premium comparison: FRED.
 - JST_REFERENCE: real returns 1960-2020 per country computed once from the
   JST Macrohistory Database R6 (CC BY-NC-SA 4.0; Jordà, Knoll, Kuvshinov,
@@ -66,10 +68,12 @@ REGIONS = [
 # Hand-entered each quarter. capeRef = the region's own reference level.
 CAPE_SNAPSHOT = {
     "asOf": "2026-09-30",
-    "source": "Siblis Research (CAPE, Sept 2026); reference levels: Siblis 20-year average (USA), "
+    "source": "Siblis Research (CAPE, Sept 2026); reference levels: "
               "Siblis world median since 1980 (World ex USA), Research Affiliates historical median (EM)",
     "regions": {
-        "USA":  {"cape": 35.9, "capeRef": 24.1, "refLabel": "20y avg"},
+        # USA: replaced by the live Shiller CAPE when us_cape is given (normal case);
+        # this Siblis figure is only the fallback
+        "USA":  {"cape": 35.9, "capeRef": 24.1, "refLabel": "Siblis 20y avg (fallback)"},
         "WXUS": {"cape": 20.75, "capeRef": 21.6, "refLabel": "world median since 1980"},
         "EM":   {"cape": 19.06, "capeRef": 15.2, "refLabel": "historical median"},
         "CHE":  {"cape": 23.2, "capeRef": None, "refLabel": "no reference available"},
@@ -160,12 +164,17 @@ def _load_cache():
         return {}
 
 
-def calc_regional_expected_return(us_expected_inflation=None, us_10y=None, us_fcf=None):
+US_CAPE_SOURCE = "USA: Shiller CAPE (multpl.com, Shiller data), reference = its 30-year mean"
+
+
+def calc_regional_expected_return(us_expected_inflation=None, us_10y=None, us_fcf=None, us_cape=None):
     """us_expected_inflation / us_10y: (date, pct) already fetched elsewhere, optional.
     us_fcf: latest points of the FCF-based US expected return (valuation_yields.py):
       {"smooth": expectedFcfSmooth[-1], "reversion": expectedFcfReversion[-1], "ahp": ahpToday}
     → an extra "USA — FCF basis" row, since buybacks make the US dividend yield
-    understate the cash returned."""
+    understate the cash returned.
+    us_cape: (YYYY-MM, Shiller CAPE, 30-year mean) → replaces the hand-entered
+    Siblis USA CAPE (Siblis' level differs from the Shiller CAPE quoted in the press)."""
     cache = _load_cache()
     new_cache = dict(cache)
     stale = []
@@ -241,6 +250,9 @@ def calc_regional_expected_return(us_expected_inflation=None, us_10y=None, us_fc
             infl, infl_src = CHF_INFLATION_PCT, f"assumed {CHF_INFLATION_PCT} % (SNB: price stability 0-2 %)"
         er = dy + REAL_GROWTH_PCT + infl
         cs = CAPE_SNAPSHOT["regions"].get(reg["key"], {})
+        if reg["key"] == "USA" and us_cape:
+            cs = {"cape": us_cape[1], "capeRef": us_cape[2],
+                  "refLabel": f"Shiller, {us_cape[0]} · 30y mean"}
         adj = er_rev = None
         if cs.get("cape") and cs.get("capeRef"):
             m = (cs["capeRef"] / cs["cape"]) ** (1 / 10)
@@ -299,7 +311,10 @@ def calc_regional_expected_return(us_expected_inflation=None, us_10y=None, us_fc
         "asOf": date.today().isoformat(),
         "stale": stale,
         "regions": rows,
-        "capeSnapshot": {"asOf": CAPE_SNAPSHOT["asOf"], "source": CAPE_SNAPSHOT["source"]},
+        "capeSnapshot": {"asOf": CAPE_SNAPSHOT["asOf"],
+                         "source": (US_CAPE_SOURCE + "; other regions: " if us_cape else "")
+                                   + CAPE_SNAPSHOT["source"],
+                         "usLive": bool(us_cape)},
         "chf": {"usInflationPct": round(us_infl_pct, 2), "chInflationPct": CHF_INFLATION_PCT,
                 "us10yPct": us_bond[1] if us_bond else None, "ch10yPct": ch_bond[1] if ch_bond else None,
                 "ch10yAsOf": ch_bond[0] if ch_bond else None},

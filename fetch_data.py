@@ -57,6 +57,31 @@ LOCAL_CCY = {
     "France": "EUR", "Germany": "EUR", "Netherlands": "EUR", "Spain": "EUR",
     "Italy": "EUR", "Finland": "EUR", "Belgium": "EUR",
 }
+# SPY sector weights from Yahoo (funds_data.sector_weightings, Morningstar
+# sector names, close to GICS) → keys of SUB_MARKETS["S&P 500 Sectors"]
+SPY_SECTOR_KEYS = {
+    "technology": "Information Technology", "financial_services": "Financials",
+    "communication_services": "Communication Services",
+    "consumer_cyclical": "Consumer Discretionary", "healthcare": "Health Care",
+    "industrials": "Industrials", "consumer_defensive": "Consumer Staples",
+    "energy": "Energy", "utilities": "Utilities", "realestate": "Real Estate",
+    "basic_materials": "Materials",
+}
+
+
+def add_spy_sector_weights(group):
+    """Adds `weight` (% of SPY) to each sector entry; skipped on failure."""
+    try:
+        w = yf.Ticker("SPY").funds_data.sector_weightings or {}
+    except Exception as e:
+        print(f"  ⚠ SPY sector weights: {e}")
+        return
+    for k, name in SPY_SECTOR_KEYS.items():
+        if k in w and name in group and "ytd" in group[name]:
+            group[name]["weight"] = round(w[k] * 100, 1)
+    print(f"  SPY sector weights: {sum(1 for v in group.values() if 'weight' in v)}/{len(group)}")
+
+
 LOCAL_BASKETS = {
     "Emerging Market Equities", "Global Equities",
     "Global Equities Ex-US (MSCI W ex USA)", "Pacific ex Japan Equities",
@@ -172,6 +197,23 @@ SUB_MARKETS = {
     "Swiss Equities (SPI)": [
         ("SMI",       "CSSMI.SW",  "CHF"),
         ("SPI Extra", "CSSMIM.SW", "CHF"),
+    ],
+    # Not a main row: shown as a second block in the "US Equities (S&P 500)"
+    # drill-down on the YTD Dashboard (index.html, buildSectorRows()). SPDR Select Sector ETFs = the
+    # 11 GICS sectors of the S&P 500, total return (auto_adjust). Weights:
+    # SPY_SECTOR_KEYS below.
+    "S&P 500 Sectors": [
+        ("Information Technology", "XLK",  "USD"),
+        ("Financials",             "XLF",  "USD"),
+        ("Communication Services", "XLC",  "USD"),
+        ("Consumer Discretionary", "XLY",  "USD"),
+        ("Health Care",            "XLV",  "USD"),
+        ("Industrials",            "XLI",  "USD"),
+        ("Consumer Staples",       "XLP",  "USD"),
+        ("Energy",                 "XLE",  "USD"),
+        ("Utilities",              "XLU",  "USD"),
+        ("Real Estate",            "XLRE", "USD"),
+        ("Materials",              "XLB",  "USD"),
     ],
     "Eurozone Equities (EURO STOXX 50)": [
         ("France",      "EWQ",  "USD"),
@@ -2028,6 +2070,8 @@ def main():
                 group[name] = {"error": str(e)}
         ok = sum(1 for v in group.values() if "ytd" in v)
         print(f"  → {ok}/{len(items)} computed")
+        if parent == "S&P 500 Sectors":
+            add_spy_sector_weights(group)
         sub_results[parent] = group
 
     # 3b) Magnificent 7 – switch the main YTD-tab metric from MAGS' equal

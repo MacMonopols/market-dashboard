@@ -1,5 +1,20 @@
 # market-dashboard
 
+## YTD Dashboard S&P 500 sectors (US drill-down) — set up 2026-12-15
+
+User's request (from an "Exhibit 8 — 2026 S&P 500 Sector Returns" bar
+chart): first a separate card, then (same day, user's request) moved
+into the "US Equities (S&P 500)" drill-down as a second block "S&P 500 –
+Sectors" under Nasdaq 100 / Russell 2000 (`buildSectorRows()` in
+`index.html`, sorted by YTD, shares the drill-down's bar scale, follows
+the CHF / local toggle — local = USD). Data =
+`SUB_MARKETS["S&P 500 Sectors"]` (SPDR XLK … XLB, total return), a group
+with no main row of its own; `add_spy_sector_weights()` adds each
+sector's SPY weight from Yahoo `funds_data.sector_weightings` (Morningstar
+sectors ≈ GICS). Checked 2026-12-15 (USD YTD): Energy +30.8, Staples
++15.7, Health Care +15.3 … Communication −6.8 %; the exhibit's figures
+are higher (other cut-off date / source), same ranking at both ends.
+
 ## YTD Dashboard CHF / Local currency toggle — set up 2026-12-15
 
 User's request: buttons to see the YTD Dashboard returns in local currency
@@ -546,7 +561,12 @@ Long Term Summary" now live on this page. The regional table also has a
 shaded **"USA — FCF basis"** row (`basis: "fcf"`, built from
 `expectedFcfSmooth` / `expectedFcfReversion` / `ahpToday` passed by
 fetch_data.py as `us_fcf`), with the AHP variant shown in red under the
-reversion and CHF columns.
+reversion and CHF columns. Bar chart (2026-12-15, the user was surprised
+that the FCF row's grey bar is ABOVE its constant-valuation bar): for that
+row the grey bar is an FCF-yield reversion (rebuilt yield 3.38 % vs 3.23 %
+mean → +0.4 pt), not a CAPE one. The chart now says so under the row label
+and in the legend, and draws the AHP variant as a red diamond with its
+value in each currency view (e.g. 3.6 % in CHF unhedged vs grey 6.9 %).
 
 ## Regional expected-return snapshot — card on Long Term Summary, set up 2026-10-31
 

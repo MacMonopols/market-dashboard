@@ -700,7 +700,9 @@
     // own bar scale per drill-down: country / index rows can move far more than
     // the main rows (Korea +64 % YTD, 52W high +130 %) and ran past the right
     // edge over their YTD figure on the main scale
-    const subData = Object.values(allSubLive[m.name] ?? {}).map(pick)
+    // S&P 500 drill-down also lists the 11 sectors (SUB_MARKETS["S&P 500 Sectors"])
+    const sectors = m.name === "US Equities (S&P 500)" ? (allSubLive["S&P 500 Sectors"] ?? null) : null;
+    const subData = Object.values(allSubLive[m.name] ?? {}).concat(Object.values(sectors ?? {})).map(pick)
       .filter(d => d && d.ytd != null && d.w52Low != null && d.w52High != null);
     let sMin = Math.min(globalMin, ...subData.map(d => Math.min(d.ytd, d.w52Low)));
     let sMax = Math.max(globalMax, ...subData.map(d => Math.max(d.ytd, d.w52High)));
@@ -752,7 +754,44 @@
       inner += buildSubRow(s, hasData ? pick(subLive[s.name]) : null, maxWeight, hasWeights, subPos,
                            hasData ? ccyTag(subLive[s.name]) : null);
     });
+    if (sectors) inner += buildSectorRows(sectors, subPos);
     return inner;
+  }
+
+  // S&P 500 sectors (SPDR Select Sector ETFs, total return) under the US
+  // drill-down, sorted by YTD; weight = SPY sector weight (Yahoo / Morningstar
+  // sectors, close to GICS)
+  const SECTOR_ICONS = {
+    "Information Technology": "💻", "Financials": "🏦", "Communication Services": "📡",
+    "Consumer Discretionary": "🛍️", "Health Care": "🏥", "Industrials": "🏭",
+    "Consumer Staples": "🛒", "Energy": "⛽", "Utilities": "💡", "Real Estate": "🏢",
+    "Materials": "⛏️",
+  };
+  function buildSectorRows(sectors, pos) {
+    const rows = Object.entries(sectors).filter(([, d]) => pick(d)?.ytd != null)
+      .sort((a, b) => pick(b[1]).ytd - pick(a[1]).ytd);
+    if (!rows.length) return "";
+    const maxW = Math.max(...rows.map(([, d]) => d.weight ?? 0));
+    let h = `
+      <div class="sub-header" style="border-top:1px solid #c8dce9;">
+        🧩 S&amp;P 500 – Sectors
+        <span class="fx-note">SPDR Select Sector ETFs, total return · weights: SPY sector weights (Yahoo / Morningstar, ≈ GICS)</span>
+      </div>
+      <div style="display:flex;align-items:center;padding:4px 20px 4px 64px;
+                  background:#e8f3f9;border-bottom:1px solid #c8dce9;
+                  font-size:9.5px;font-weight:700;letter-spacing:.06em;
+                  text-transform:uppercase;color:var(--text-muted);">
+        <div style="width:160px;flex-shrink:0;">Sector</div>
+        <div style="width:110px;flex-shrink:0;">Index Weight</div>
+        <div style="flex:1;padding:0 16px;">YTD Return &nbsp;·&nbsp; 52W Range</div>
+        <div style="width:62px;text-align:right;">YTD</div>
+        <div style="width:28px;"></div>
+      </div>`;
+    rows.forEach(([name, d]) => {
+      h += buildSubRow({ name, ticker: d.ticker, flag: SECTOR_ICONS[name] || "", weight: d.weight ?? null },
+                       pick(d), maxW, true, pos, ccyTag(d));
+    });
+    return h;
   }
 
   function buildSubRow(s, data, maxWeight, hasWeights = true, pos = toPos, tag = null) {

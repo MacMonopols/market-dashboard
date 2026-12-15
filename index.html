@@ -373,7 +373,7 @@
 <!-- Header -->
 <div class="header">
   <div class="header-left">
-    <h1>Market Returns Year-to-Date<br><strong>in Swiss Francs</strong></h1>
+    <h1>Market Returns Year-to-Date<br><strong id="title-ccy">in Swiss Francs</strong></h1>
     <div class="subtitle" id="subtitle-date"></div>
   </div>
   <div class="logo"><a href="https://oblique.swiss" target="_blank" rel="noopener"><i>O</i>blique</a></div>
@@ -398,6 +398,14 @@
   <button class="btn active" data-sort="ytd"   onclick="sortBy(this,'ytd')">YTD</button>
   <button class="btn"        data-sort="name"  onclick="sortBy(this,'name')">A – Z</button>
   <button class="btn"        data-sort="range" onclick="sortBy(this,'range')">52W Range</button>
+  <label style="margin-left:18px;">Currency:</label>
+  <button class="btn" data-ccy="chf"   onclick="setCcy('chf')">CHF</button>
+  <button class="btn" data-ccy="local" onclick="setCcy('local')" title="Return in the market's own currency (currency move vs CHF removed)">Local currency</button>
+</div>
+<div id="ccy-note" style="max-width:920px;margin:-4px auto 10px;font-size:11px;color:var(--text-muted);display:none;">
+  Local currency = the CHF return with the market's currency move taken out (Japan in JPY, Taiwan in TWD, UK in GBP …).
+  <strong>*</strong> = multi-currency basket (EM, ACWI, Pacific …): shown in the fund's currency (USD / EUR), not an index local-currency return.
+  CHF-hedged and CHF rows are unchanged; FX rows stay vs CHF.
 </div>
 
 <!-- Main card -->
@@ -406,7 +414,7 @@
 <!-- 30-Day card -->
 <div style="max-width:920px;margin:28px auto 0;">
   <h2 style="font-size:18px;font-weight:300;color:var(--hinder-blue);margin-bottom:10px;">
-    Last <strong>30 Days</strong> Return in Swiss Francs
+    Last <strong>30 Days</strong> Return <span id="title-ccy-30d">in Swiss Francs</span>
   </h2>
 </div>
 <div class="card" id="chart-card-30d"></div>
@@ -427,7 +435,7 @@
     52-Week Range
   </div>
   <div class="legend-item"><div class="legend-dot"></div>Current YTD Return</div>
-  <div class="legend-item">▼ Country breakdown (via <code>fetch_data.py</code>, USD→CHF)</div>
+  <div class="legend-item">▼ Country breakdown (via <code>fetch_data.py</code>)</div>
 </div>
 
 <!-- Footer -->
@@ -454,6 +462,7 @@
 
   // State
   let currentSort  = "ytd";
+  let ccyMode      = (localStorage.getItem("ytdCcy") === "local") ? "local" : "chf";
   let expandedSets = new Set();
 
   // ── Live data from fetch_data.py ──────────────────────────────────────────
@@ -469,6 +478,8 @@
       m.w52Low  = live.w52Low;
       m.w52High = live.w52High;
       m._live   = true;
+      m._chf    = { ytd: live.ytd, w52Low: live.w52Low, w52High: live.w52High, l30d: live.l30d ?? null };
+      m._loc    = live.local || null;
       // Secondary metric, currently only populated for "Magnificent 7":
       // the equal-weight (MAGS) numbers this metric used to show, kept as
       // a breadth indicator now that ytd/w52Low/w52High above are cap-weighted.
@@ -488,29 +499,57 @@
 
   // ── Header / footer texts ──────────────────────────────────
   const feedTime = LD?.fetchedAt ?? null;
-  document.getElementById("subtitle-date").textContent = feedTime
-    ? "Last updated: " + feedTime + " · Source: Yahoo Finance (ETF proxies, USD→CHF)"
-    : "⚠ No live data — run: python3 fetch_data.py";
-  const footerFeed = feedTime
-    ? "Live data: Yahoo Finance ETF proxies, USD→CHF via USDCHF=X · Feed: " + feedTime + " · "
-    : "⚠ No live data — run fetch_data.py · ";
-  document.getElementById("footer-text").innerHTML =
-    "Source: Oblique · " +
-    footerFeed +
-    "52-week range: weekly min/max return in CHF, indexed to 1 Jan " + YTD_YEAR + ".";
+  function setHeaderTexts() {
+    const local = ccyMode === "local";
+    const conv = local ? "local currency (CHF value ÷ local→CHF FX)" : "USD→CHF";
+    document.getElementById("subtitle-date").textContent = feedTime
+      ? "Last updated: " + feedTime + " · Source: Yahoo Finance (ETF proxies, " + conv + ")"
+      : "⚠ No live data — run: python3 fetch_data.py";
+    const footerFeed = feedTime
+      ? "Live data: Yahoo Finance ETF proxies, " + (local ? "in local currency" : "USD→CHF via USDCHF=X") + " · Feed: " + feedTime + " · "
+      : "⚠ No live data — run fetch_data.py · ";
+    document.getElementById("footer-text").innerHTML =
+      "Source: Oblique · " +
+      footerFeed +
+      "52-week range: min/max of the daily return in " + (local ? "local currency" : "CHF") + ", indexed to 1 Jan " + YTD_YEAR + ".";
+  }
 
   // ── Scale helpers ──────────────────────────────────────────
   // Nur Märkte mit echten Daten für die Skala verwenden
-  const withData = MARKETS.filter(m => m.ytd != null && m.w52Low != null);
-  let globalMin = withData.length
-    ? Math.min(...withData.map(m => Math.min(m.ytd, m.w52Low)))
-    : -30;
-  let globalMax = withData.length
-    ? Math.max(...withData.map(m => Math.max(m.ytd, m.w52High)))
-    : 40;
-  globalMin = Math.floor(globalMin / 5) * 5 - 5;
-  globalMax = Math.ceil(globalMax  / 5) * 5 + 5;
-  const SPAN = globalMax - globalMin;
+  // ── Currency view (CHF / local) ────────────────────────────
+  // pick(): a live entry in the chosen currency (falls back to CHF when the
+  // entry has no local view, e.g. FX rows)
+  const pick = d => (d && ccyMode === "local" && d.local) ? { ...d, ...d.local } : d;
+  // small tag under the YTD figure in local mode: "JPY", "USD*" (basket), "vs CHF"
+  const ccyTag = d => {
+    if (ccyMode !== "local" || !d) return null;
+    if (!d.local) return d.ytd != null ? "CHF" : null;
+    return d.local.ccy + (d.local.basket ? "*" : "");
+  };
+
+  let globalMin, globalMax, SPAN;
+  function applyCcy() {
+    MARKETS.forEach(m => {
+      if (!m._live) return;
+      const src = (ccyMode === "local" && m._loc) ? m._loc : m._chf;
+      m.ytd = src.ytd; m.w52Low = src.w52Low; m.w52High = src.w52High;
+      m._tag = ccyTag(mainLive[m.name]);
+      if (m.name.includes(" / CHF") && ccyMode === "local") m._tag = "vs CHF";
+    });
+    const withData = MARKETS.filter(m => m.ytd != null && m.w52Low != null);
+    globalMin = withData.length ? Math.min(...withData.map(m => Math.min(m.ytd, m.w52Low))) : -30;
+    globalMax = withData.length ? Math.max(...withData.map(m => Math.max(m.ytd, m.w52High))) : 40;
+    globalMin = Math.floor(globalMin / 5) * 5 - 5;
+    globalMax = Math.ceil(globalMax  / 5) * 5 + 5;
+    SPAN = globalMax - globalMin;
+    const local = ccyMode === "local";
+    document.querySelectorAll(".btn[data-ccy]").forEach(b => b.classList.toggle("active", b.dataset.ccy === ccyMode));
+    document.getElementById("title-ccy").textContent = local ? "in Local Currency" : "in Swiss Francs";
+    document.getElementById("title-ccy-30d").textContent = local ? "in Local Currency" : "in Swiss Francs";
+    document.getElementById("ccy-note").style.display = local ? "" : "none";
+    setHeaderTexts();
+  }
+  applyCcy();
 
   function toPos(val) {
     return ((val - globalMin) / SPAN) * 100;
@@ -578,13 +617,16 @@
   // ── YTD label helper ───────────────────────────────────────
   // secondaryYtd (optional): renders a smaller muted line below the main
   // value, e.g. Mag7's equal-weight (MAGS) reading vs. the cap-weighted primary.
-  function ytdLabel(ytd, secondaryYtd = null) {
+  function tagHTML(tag) {
+    return tag ? `<div style="font-size:8.5px;font-weight:500;color:var(--text-muted);margin-top:1px;letter-spacing:.03em;">${tag}</div>` : '';
+  }
+  function ytdLabel(ytd, secondaryYtd = null, tag = null) {
     const cls = ytd > 0.049 ? 'pos' : (ytd < -0.049 ? 'neg' : 'neu');
     const sgn = ytd > 0.049 ? '+' : '';
     const secondary = secondaryYtd != null
       ? `<div style="font-size:9px;font-weight:500;color:var(--text-muted);margin-top:2px;">eq ${secondaryYtd > 0.049 ? '+' : ''}${secondaryYtd.toFixed(1)}%</div>`
       : '';
-    return `<div class="col-ytd ${cls}">${sgn}${ytd.toFixed(1)}%${secondary}</div>`;
+    return `<div class="col-ytd ${cls}">${sgn}${ytd.toFixed(1)}%${secondary}${tagHTML(tag)}</div>`;
   }
 
   // ── Main render ────────────────────────────────────────────
@@ -616,13 +658,13 @@
       const isOpen = expandedSets.has(m.name);
 
       const hasValues = m.ytd != null && m.w52Low != null;
-      const eq      = m._equalWeight;
+      const eq      = pick(m._equalWeight);
       const hasEq   = hasValues && eq && eq.ytd != null && eq.w52Low != null;
 
       const barsCell  = hasValues
         ? barsHTML(m.ytd, m.w52Low, m.w52High, c) + (hasEq ? secondaryBarHTML(eq) : '')
         : `<div style="font-size:11px;color:var(--text-muted);padding:0 4px;">— no ETF available</div>`;
-      const ytdCell = hasValues ? ytdLabel(m.ytd, hasEq ? eq.ytd : null) : `<div class="col-ytd neu">—</div>`;
+      const ytdCell = hasValues ? ytdLabel(m.ytd, hasEq ? eq.ytd : null, m._tag) : `<div class="col-ytd neu">—</div>`;
       const nameCell = hasEq
         ? `${m.name} <span style="font-size:9.5px;font-weight:400;color:var(--text-muted);">(cap-wtd)</span>`
         : m.name;
@@ -658,7 +700,7 @@
     // own bar scale per drill-down: country / index rows can move far more than
     // the main rows (Korea +64 % YTD, 52W high +130 %) and ran past the right
     // edge over their YTD figure on the main scale
-    const subData = Object.values(allSubLive[m.name] ?? {})
+    const subData = Object.values(allSubLive[m.name] ?? {}).map(pick)
       .filter(d => d && d.ytd != null && d.w52Low != null && d.w52High != null);
     let sMin = Math.min(globalMin, ...subData.map(d => Math.min(d.ytd, d.w52Low)));
     let sMax = Math.max(globalMax, ...subData.map(d => Math.max(d.ytd, d.w52High)));
@@ -670,7 +712,7 @@
     const sorted = [...m.subMarkets].sort((a, b) => (b.weight || 0) - (a.weight || 0));
 
     const note = fetchedAt
-      ? `iShares ETFs · USD→CHF · Feed: ${fetchedAt}`
+      ? `iShares ETFs · ${ccyMode === "local" ? "local currency" : "USD→CHF"} · Feed: ${fetchedAt}`
       : `⚠ No data — run <code>python3 fetch_data.py</code>`;
 
     const icon  = m.subMarketsIcon  || "🌍";
@@ -707,12 +749,13 @@
 
     const subLive = allSubLive[m.name] ?? {};
     sorted.forEach(s => {
-      inner += buildSubRow(s, hasData ? subLive[s.name] : null, maxWeight, hasWeights, subPos);
+      inner += buildSubRow(s, hasData ? pick(subLive[s.name]) : null, maxWeight, hasWeights, subPos,
+                           hasData ? ccyTag(subLive[s.name]) : null);
     });
     return inner;
   }
 
-  function buildSubRow(s, data, maxWeight, hasWeights = true, pos = toPos) {
+  function buildSubRow(s, data, maxWeight, hasWeights = true, pos = toPos, tag = null) {
     const color     = CAT_COLORS['equity'];
     const w         = s.weight;
     const hasW      = w != null;
@@ -762,7 +805,7 @@
         <div class="col-bars" style="padding:0 16px">
           ${barsHTML(data.ytd, data.w52Low, data.w52High, color, true, pos)}
         </div>
-        ${ytdLabel(data.ytd)}
+        ${ytdLabel(data.ytd, null, tag)}
         <div style="width:28px"></div>
       </div>`;
   }
@@ -793,6 +836,15 @@
     render();
   };
 
+  // ── Currency toggle ───────────────────────────────────────
+  window.setCcy = function(mode) {
+    ccyMode = mode;
+    localStorage.setItem("ytdCcy", mode);
+    applyCcy();
+    render();
+    render30d();
+  };
+
   // ── Init ──────────────────────────────────────────────────
   render();
   render30d();
@@ -803,8 +855,10 @@
     if (!card) return;
 
     const data30 = MARKETS.map(m => {
-      const live = mainLive[m.name];
-      return { ...m, l30d: live?.l30d ?? null };
+      const live = pick(mainLive[m.name]);
+      let tag = ccyTag(mainLive[m.name]);
+      if (tag && m.name.includes(" / CHF")) tag = "vs CHF";
+      return { ...m, l30d: live?.l30d ?? null, _tag30: tag, _eq30: pick(m._equalWeight) };
     }).filter(m => m.l30d != null);
 
     if (!data30.length) {
@@ -846,7 +900,7 @@
 
     let html = `<div class="tbl-header">
       <div class="h-name">Asset Class</div>
-      <div class="h-bars">30-Day Return (CHF)</div>
+      <div class="h-bars">30-Day Return (${ccyMode === "local" ? "local currency" : "CHF"})</div>
       <div class="h-ytd">30D</div>
       <div class="h-btn"></div>
     </div>`;
@@ -855,7 +909,7 @@
       const c = CAT_COLORS[m.cat] || '#888';
       const cls = m.l30d > 0.049 ? 'pos' : (m.l30d < -0.049 ? 'neg' : 'neu');
       const sgn = m.l30d > 0.049 ? '+' : '';
-      const eq = m._equalWeight;
+      const eq = m._eq30;
       const hasEq = eq && eq.l30d != null;
       const nameCell = hasEq
         ? `${m.name} <span style="font-size:9.5px;font-weight:400;color:var(--text-muted);">(cap-wtd)</span>`
@@ -866,7 +920,7 @@
       html += `<div class="row" style="--cat-color:${c};${hasEq ? 'height:50px;' : ''}">
         <div class="col-name" title="${m.name}${hasEq ? ' — primary line is cap-weighted; secondary line is equal-weight (MAGS), a breadth indicator' : ''}">${nameCell}</div>
         <div class="col-bars">${bar30(m.l30d, c)}${hasEq ? secondaryBar30(eq.l30d) : ''}</div>
-        <div class="col-ytd ${cls}">${sgn}${m.l30d.toFixed(1)}%${secondary}</div>
+        <div class="col-ytd ${cls}">${sgn}${m.l30d.toFixed(1)}%${secondary}${tagHTML(m._tag30)}</div>
         <div class="col-expand"></div>
       </div>`;
     });

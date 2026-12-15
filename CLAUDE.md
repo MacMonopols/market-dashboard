@@ -1,5 +1,37 @@
 # market-dashboard
 
+## YTD Dashboard CHF / Local currency toggle — set up 2026-12-15
+
+User's request: buttons to see the YTD Dashboard returns in local currency
+or CHF. Buttons "Currency: CHF / Local currency" next to Sort
+(`localStorage.ytdCcy`, default CHF); the scale, titles, subtitle, footer,
+drill-downs and the 30-day card all follow it, and in local mode every
+figure carries a small currency tag.
+- `fetch_data.py`: each main / sub entry gets `local: {ytd, w52Low,
+  w52High, l30d, ccy[, basket]}` (`calc_local_view()`):
+  - The local value is the CHF value ÷ local→CHF FX
+    (`calc_chf_returns(..., div_fx=)`).
+  - The local currency comes from `LOCAL_CCY` by row name, falling back to
+    the ETF's quote currency.
+  - Non-USD/EUR/GBP rates are crossed via USD from Yahoo `XXX=X`
+    (`build_local_fx()`).
+  - China = HKD (MCHI is mostly HK listings). Gold (ZGLD.SW) is shown in
+    USD.
+- **Baskets** (`LOCAL_BASKETS`: EM, ACWI, ex-US, Pacific, Asia / Europe RE,
+  EM local bonds, commodities, factor ETFs) are shown in the fund's
+  currency and tagged `*`. That is NOT an MSCI local-currency index return.
+- CHF rows and AGGS (CHF hedged) have local = CHF. The FX rows
+  (`NO_LOCAL_VIEW`) stay vs CHF (tag "vs CHF").
+- Mag7: `calc_mag7_cap_weighted()` runs a second time without USD FX, using
+  the same caps. The MAGS equal-weight entry gets its `local` too.
+- Checked 2026-12-15 on live Yahoo data:
+  - S&P 500: +2.4 % USD / +12.2 % CHF.
+  - Japan: +10.0 % JPY / +16.5 % CHF.
+  - Korea: +14.7 % KRW / +34.9 % CHF.
+  - China: −22.3 % HKD.
+- Until a `live_data.js` with `local` exists, local mode falls back to the
+  CHF figures (tag "CHF").
+
 ## World Market Cap donut — country → largest stocks drill-down, set up 2026-12-13
 
 User's request: in the International Developed / Emerging Markets drill-down

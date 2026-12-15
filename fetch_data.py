@@ -33,6 +33,40 @@ FX_TICKERS = {
     "GBP": "GBPCHF=X",
 }
 
+# ── Local-currency view (YTD Dashboard toggle CHF / Local) ──────────────────
+# Local return = CHF return with the market's own currency move taken out:
+# value_local(t) = price(t) × quote→CHF(t) / local→CHF(t). Exact for an
+# unhedged single-currency fund (EWJ in USD → Nikkei-like return in JPY).
+# Default local currency = the ETF's quote currency. Multi-currency baskets
+# (EM, ACWI, Pacific …) have no single local currency: they are shown in
+# USD (or EUR) and flagged `basket` on the page — not an MSCI "local
+# currency" index return, which strips each constituent's own FX.
+LOCAL_CCY = {
+    "Japanese Equities": "JPY",
+    "UK Equities": "GBP",
+    "Eurozone Equities (EURO STOXX 50)": "EUR",
+    "European Real Estate (Equities)": "EUR",
+    "EUR Bonds": "EUR",
+    "Gold Bullion (unhedged)": "USD",        # ZGLD.SW is CHF-quoted, gold is priced in USD
+    # EM countries (USD-quoted iShares ETFs)
+    "Taiwan": "TWD", "China": "HKD", "Korea": "KRW", "India": "INR",
+    "South Africa": "ZAR", "Brazil": "BRL", "Saudi Arabia": "SAR",
+    "Mexico": "MXN", "UAE": "AED", "Indonesia": "IDR", "Thailand": "THB",
+    "Malaysia": "MYR",
+    # Eurozone countries
+    "France": "EUR", "Germany": "EUR", "Netherlands": "EUR", "Spain": "EUR",
+    "Italy": "EUR", "Finland": "EUR", "Belgium": "EUR",
+}
+LOCAL_BASKETS = {
+    "Emerging Market Equities", "Global Equities",
+    "Global Equities Ex-US (MSCI W ex USA)", "Pacific ex Japan Equities",
+    "Asian Real Estate (Equities)", "EM Bonds Local Currency",
+    "European Real Estate (Equities)", "Commodities (Diversified, unhedged)",
+    "Value Factor", "Small Cap", "Quality Factor",
+}
+NO_LOCAL_VIEW = {"USD / CHF", "EUR / CHF", "JPY / CHF"}   # FX rows stay vs CHF
+
+
 # ── Hauptmärkte: (name, ticker, Währung des ETF) ─────────────────────────────
 # Ticker = None → kein ETF verfügbar, Bandbreite wird nicht angezeigt
 MAIN_MARKETS = [
@@ -1517,62 +1551,73 @@ def calc_mag7_cap_weighted(member_series, fx_data):
     if missing_caps:
         print(f"  ⚠ Mag7 cap-weighted: no live market cap for {missing_caps}, excluding from weights")
 
-    member_returns = []  # (weight, [(ts, ret_pct), ...])
-    for _, ticker, ccy in members:
-        series = member_series.get(ticker)
-        cap = caps.get(ticker)
-        if not series or not cap:
-            continue
-        fx_series = fx_data.get(ccy) if ccy != "CHF" else None
-        before = [(t, c) for t, c in series if t < cutoff]
-        start_ts, start_px = before[-1] if before else series[0]
-        start_fx = closest_fx(fx_series, start_ts) if fx_series else 1.0
-        start_chf = start_px * start_fx
-        if not start_chf:
-            continue
-        rets = []
-        for ts, px in series:
-            fx = closest_fx(fx_series, ts) if fx_series else 1.0
-            rets.append((ts, (px * fx / start_chf - 1) * 100))
-        member_returns.append((ticker, cap, rets))
+    def _combine(fx_data):
+        member_returns = []  # (weight, [(ts, ret_pct), ...])
+        for _, ticker, ccy in members:
+            series = member_series.get(ticker)
+            cap = caps.get(ticker)
+            if not series or not cap:
+                continue
+            fx_series = fx_data.get(ccy) if ccy != "CHF" else None
+            before = [(t, c) for t, c in series if t < cutoff]
+            start_ts, start_px = before[-1] if before else series[0]
+            start_fx = closest_fx(fx_series, start_ts) if fx_series else 1.0
+            start_chf = start_px * start_fx
+            if not start_chf:
+                continue
+            rets = []
+            for ts, px in series:
+                fx = closest_fx(fx_series, ts) if fx_series else 1.0
+                rets.append((ts, (px * fx / start_chf - 1) * 100))
+            member_returns.append((ticker, cap, rets))
 
-    if not member_returns:
-        return None
+        if not member_returns:
+            return None
 
-    total_cap = sum(cap for _, cap, _ in member_returns)
-    weighted = [(ticker, cap / total_cap, rets) for ticker, cap, rets in member_returns]
+        total_cap = sum(cap for _, cap, _ in member_returns)
+        weighted = [(ticker, cap / total_cap, rets) for ticker, cap, rets in member_returns]
 
-    # Combine into one weighted series. All members were batch-downloaded
-    # together (single yf.download call per SUB_MARKETS group), so their
-    # daily timestamps line up positionally; align on the shortest series
-    # as a safety margin.
-    length = min(len(rets) for _, _, rets in weighted)
-    combined = []
-    for i in range(length):
-        ts = weighted[0][2][i][0]
-        val = sum(w * rets[i][1] for _, w, rets in weighted)
-        combined.append((ts, val))
+        # Combine into one weighted series. All members were batch-downloaded
+        # together (single yf.download call per SUB_MARKETS group), so their
+        # daily timestamps line up positionally; align on the shortest series
+        # as a safety margin.
+        length = min(len(rets) for _, _, rets in weighted)
+        combined = []
+        for i in range(length):
+            ts = weighted[0][2][i][0]
+            val = sum(w * rets[i][1] for _, w, rets in weighted)
+            combined.append((ts, val))
 
-    ytd     = combined[-1][1]
-    w52Low  = min(v for _, v in combined)
-    w52High = max(v for _, v in combined)
+        ytd     = combined[-1][1]
+        w52Low  = min(v for _, v in combined)
+        w52High = max(v for _, v in combined)
 
-    curr_ts = combined[-1][0]
-    thirty_days_ago = curr_ts - 30 * 24 * 3600
-    before_30d = [(t, v) for t, v in combined if t <= thirty_days_ago]
-    if before_30d:
-        v_30d = before_30d[-1][1]
-        l30d = round(((1 + ytd / 100) / (1 + v_30d / 100) - 1) * 100, 2)
-    else:
-        l30d = None
+        curr_ts = combined[-1][0]
+        thirty_days_ago = curr_ts - 30 * 24 * 3600
+        before_30d = [(t, v) for t, v in combined if t <= thirty_days_ago]
+        if before_30d:
+            v_30d = before_30d[-1][1]
+            l30d = round(((1 + ytd / 100) / (1 + v_30d / 100) - 1) * 100, 2)
+        else:
+            l30d = None
 
-    return {
-        "ytd":     round(ytd, 2),
-        "w52Low":  round(w52Low, 2),
-        "w52High": round(w52High, 2),
-        "l30d":    l30d,
-        "weights": {ticker: round(w * 100, 1) for ticker, w, _ in weighted},
-    }
+        return {
+            "ytd":     round(ytd, 2),
+            "w52Low":  round(w52Low, 2),
+            "w52High": round(w52High, 2),
+            "l30d":    l30d,
+            "weights": {ticker: round(w * 100, 1) for ticker, w, _ in weighted},
+        }
+
+    result = _combine(fx_data)
+    if result:
+        # same weights, no FX: the members are US stocks, local = USD
+        # (YTD Dashboard CHF / Local toggle)
+        loc = _combine({**fx_data, "USD": None})
+        if loc:
+            result["local"] = {k: loc[k] for k in ("ytd", "w52Low", "w52High", "l30d")}
+            result["local"]["ccy"] = "USD"
+    return result
 
 def fix_unrecorded_splits(series, ticker=""):
     """
@@ -1772,13 +1817,17 @@ def closest_fx(fx_series, ts):
     """Gibt den FX-Kurs zurück, dessen Timestamp am nächsten zu ts liegt."""
     return min(fx_series, key=lambda x: abs(x[0] - ts))[1]
 
-def calc_chf_returns(etf_series, fx_series):
+def calc_chf_returns(etf_series, fx_series, div_fx=None):
     """
     Berechnet YTD, 52W-Tief und 52W-Hoch in CHF.
     Referenzpunkt: letzter Tagesschluss VOR dem 1. Januar YTD_YEAR.
     fx_series = None bedeutet ETF ist bereits in CHF notiert.
+    div_fx (optional, local-currency view): CHF value is divided by this
+    local→CHF series, i.e. the result is in that local currency.
     """
     cutoff = int(YTD_START.timestamp())
+    if div_fx:
+        etf_series = [(t, c / closest_fx(div_fx, t)) for t, c in etf_series]
 
     # Letzter Datenpunkt vor Jahresanfang
     before = [(t, c) for t, c in etf_series if t < cutoff]
@@ -1818,6 +1867,46 @@ def calc_chf_returns(etf_series, fx_series):
         "l30d":    l30d,
         "etfProxy": True,
     }
+
+def build_local_fx(fx_data):
+    """
+    local→CHF daily series for every currency in LOCAL_CCY. USD / EUR / GBP
+    come from fx_data; the others are crossed via USD: XXX→CHF = USDCHF /
+    USDXXX (Yahoo "XXX=X" = units of XXX per USD).
+    """
+    out = {c: fx_data[c] for c in ("USD", "EUR", "GBP") if fx_data.get(c)}
+    need = sorted({c for c in LOCAL_CCY.values() if c not in out and c != "CHF"})
+    usd = fx_data.get("USD")
+    if not need or not usd:
+        return out
+    raw = batch_fetch([(f"{c}=X", "USD") for c in need])
+    for c in need:
+        ser = raw.get(f"{c}=X")
+        if not ser:
+            print(f"  ⚠ FX {c}=X fehlt → keine Lokalwährung für {c}")
+            continue
+        out[c] = [(t, closest_fx(usd, t) / v) for t, v in ser if v]
+    return out
+
+
+def calc_local_view(name, quote_ccy, series, fx_data, local_fx):
+    """Same stats as calc_chf_returns(), in the market's local currency."""
+    if name in NO_LOCAL_VIEW:
+        return None
+    loc = LOCAL_CCY.get(name) or ("USD" if name in LOCAL_BASKETS else quote_ccy)
+    if loc == quote_ccy:
+        r = calc_chf_returns(series, None)
+    elif loc == "CHF":
+        r = calc_chf_returns(series, fx_data.get(quote_ccy))
+    elif loc in local_fx:
+        r = calc_chf_returns(series, fx_data.get(quote_ccy), div_fx=local_fx[loc])
+    else:
+        return None
+    out = {k: r[k] for k in ("ytd", "w52Low", "w52High", "l30d")}
+    out["ccy"] = loc
+    if name in LOCAL_BASKETS:
+        out["basket"] = True
+    return out
 
 # ── Batch-Download ───────────────────────────────────────────────────────────
 
@@ -1881,6 +1970,7 @@ def main():
             print("fehlgeschlagen!")
     fx_data["CHF"] = None   # CHF→CHF = 1, kein Fetch nötig
 
+    local_fx = build_local_fx(fx_data)
     missing_ccy = [c for c in ["USD","EUR","GBP"] if c not in fx_data]
     if missing_ccy:
         print(f"\n  ⚠ FX fehlt für: {missing_ccy}  →  betroffene Märkte werden übersprungen.\n")
@@ -1905,6 +1995,9 @@ def main():
         try:
             main_results[name] = calc_chf_returns(series, fx_data.get(ccy))
             main_results[name]["ticker"] = ticker
+            loc = calc_local_view(name, ccy, series, fx_data, local_fx)
+            if loc:
+                main_results[name]["local"] = loc
         except Exception as e:
             main_results[name] = {"error": str(e)}
 
@@ -1928,6 +2021,9 @@ def main():
             try:
                 group[name] = calc_chf_returns(series, fx_data.get(ccy))
                 group[name]["ticker"] = ticker
+                loc = calc_local_view(name, ccy, series, fx_data, local_fx)
+                if loc:
+                    group[name]["local"] = loc
             except Exception as e:
                 group[name] = {"error": str(e)}
         ok = sum(1 for v in group.values() if "ytd" in v)
@@ -1943,6 +2039,10 @@ def main():
     if mag7_capw and "ytd" in main_results.get("Magnificent 7", {}):
         equal_weight = {k: main_results["Magnificent 7"][k] for k in ("ytd", "w52Low", "w52High", "l30d", "ticker")}
         equal_weight["etfProxy"] = True
+        if main_results["Magnificent 7"].get("local"):
+            equal_weight["local"] = main_results["Magnificent 7"]["local"]
+        if mag7_capw.get("local"):
+            main_results["Magnificent 7"]["local"] = mag7_capw["local"]
         main_results["Magnificent 7"].update({
             "ytd":         mag7_capw["ytd"],
             "w52Low":      mag7_capw["w52Low"],

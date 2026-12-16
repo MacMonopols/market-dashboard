@@ -858,15 +858,16 @@
     R.forEach(r => {
       const fcfRow = r.basis === 'fcf';
       const sub = (v) => v == null ? '' : `<br><span style="font-size:10px;color:#c0392b">AHP ${f(v)}</span>`;
+      const trSub = (t) => t == null ? '' : `<br><span style="font-size:10px;color:#6c4fa3" title="Shiller Total Return CAPE (dividends reinvested), vs its 30-year mean">${t}</span>`;
       h += `<tr${fcfRow ? ' style="background:#f3f6fa"' : ''}><td ${tdl}><strong>${r.label}</strong><br><span style="font-size:10px;color:var(--text-muted)">${r.divYieldSource}</span></td>
         <td ${td}>${f(r.divYieldPct, 2)}${fcfRow ? '<br><span style="font-size:10px;color:var(--text-muted)">FCF yield</span>' : ''}</td><td ${td}>${f(r.realGrowthPct)}</td><td ${td}>${f(r.inflationPct)}</td>
         <td ${td}><strong>${f(r.erConstantPct)}</strong></td>
-        <td ${td}>${fcfRow ? '' : `${r.cape ?? '—'} / ${r.capeRef ?? '—'}<br>`}<span style="font-size:10px;color:var(--text-muted)">${r.capeRefLabel || ''}</span></td>
-        <td ${td}>${sg(r.valuationAdjPct)}</td><td ${td}><strong>${f(r.erReversionPct)}</strong>${sub(r.ahpPct)}</td>
+        <td ${td}>${fcfRow ? '' : `${r.cape ?? '—'} / ${r.capeRef ?? '—'}<br>`}<span style="font-size:10px;color:var(--text-muted)">${r.capeRefLabel || ''}</span>${trSub(r.trCape != null ? `TR CAPE ${r.trCape} / ${r.trCapeRef}` : null)}</td>
+        <td ${td}>${sg(r.valuationAdjPct)}${trSub(r.trValuationAdjPct != null ? 'TR ' + sg(r.trValuationAdjPct) : null)}</td><td ${td}><strong>${f(r.erReversionPct)}</strong>${trSub(r.trErReversionPct != null ? 'TR ' + f(r.trErReversionPct) : null)}${sub(r.ahpPct)}</td>
         <td ${td}>${r.bondPct == null ? '—' : r.bondPct.toFixed(2) + '%'}<br><span style="font-size:10px;color:var(--text-muted)">${r.bondLabel}</span></td>
         <td ${td}>${r.bondPct == null ? '—' : sg(r.erConstantPct - r.bondPct)}</td>
-        <td ${td}><strong>${f(r.erChfUnhedgedPct)}</strong>${r.erRevChfUnhedgedPct != null ? `<br><span style="font-size:10px;color:var(--text-muted)">rev. ${f(r.erRevChfUnhedgedPct)}</span>` : ''}${sub(r.ahpChfUnhedgedPct)}</td>
-        <td ${td}><strong>${f(r.erChfHedgedPct)}</strong>${r.erRevChfHedgedPct != null ? `<br><span style="font-size:10px;color:var(--text-muted)">rev. ${f(r.erRevChfHedgedPct)}</span>` : ''}${sub(r.ahpChfHedgedPct)}</td></tr>`;
+        <td ${td}><strong>${f(r.erChfUnhedgedPct)}</strong>${r.erRevChfUnhedgedPct != null ? `<br><span style="font-size:10px;color:var(--text-muted)">rev. ${f(r.erRevChfUnhedgedPct)}</span>` : ''}${trSub(r.trErRevChfUnhedgedPct != null ? 'TR rev. ' + f(r.trErRevChfUnhedgedPct) : null)}${sub(r.ahpChfUnhedgedPct)}</td>
+        <td ${td}><strong>${f(r.erChfHedgedPct)}</strong>${r.erRevChfHedgedPct != null ? `<br><span style="font-size:10px;color:var(--text-muted)">rev. ${f(r.erRevChfHedgedPct)}</span>` : ''}${trSub(r.trErRevChfHedgedPct != null ? 'TR rev. ' + f(r.trErRevChfHedgedPct) : null)}${sub(r.ahpChfHedgedPct)}</td></tr>`;
     });
     document.getElementById('regional-er-table').innerHTML = h;
 
@@ -942,6 +943,7 @@
         smoothed growth and FCF-yield reversion from the cards above; <span style="color:#c0392b">AHP</span> = same with the FCF yield published by Atkeson-Heathcote-Perri (2.59 % → 3.18 % mean).
         <br><strong>Historical reference, real total return ${j.period}:</strong> ${jr}. Source: ${j.attribution}
         <br>CAPE: ${data.capeSnapshot.source}.
+        ${(() => { const u = R.find(r => r.trCape != null); return u ? `<br><span style="color:#6c4fa3"><strong>TR CAPE</strong></span> (USA, ${u.trCapeAsOf}): Shiller's Total Return CAPE (Bunn &amp; Shiller 2014) reinvests dividends in the price and earnings series, so a shift from dividends to buybacks no longer pushes the ratio up; its level and mean are higher than the classic CAPE's, the gap to the mean is what matters (${u.trCape} vs 30y mean ${u.trCapeRef}). Source: shillerdata.com, ie_data.xls (updated about monthly).` : ''; })()}
         <br>${data.note || ''}
       </span>`;
   }

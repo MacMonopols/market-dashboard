@@ -167,14 +167,18 @@ def _load_cache():
 US_CAPE_SOURCE = "USA: Shiller CAPE (multpl.com, Shiller data), reference = its 30-year mean"
 
 
-def calc_regional_expected_return(us_expected_inflation=None, us_10y=None, us_fcf=None, us_cape=None):
+def calc_regional_expected_return(us_expected_inflation=None, us_10y=None, us_fcf=None, us_cape=None,
+                                  us_tr_cape=None):
     """us_expected_inflation / us_10y: (date, pct) already fetched elsewhere, optional.
     us_fcf: latest points of the FCF-based US expected return (valuation_yields.py):
       {"smooth": expectedFcfSmooth[-1], "reversion": expectedFcfReversion[-1], "ahp": ahpToday}
     → an extra "USA — FCF basis" row, since buybacks make the US dividend yield
     understate the cash returned.
     us_cape: (YYYY-MM, Shiller CAPE, 30-year mean) → replaces the hand-entered
-    Siblis USA CAPE (Siblis' level differs from the Shiller CAPE quoted in the press)."""
+    Siblis USA CAPE (Siblis' level differs from the Shiller CAPE quoted in the press).
+    us_tr_cape: (YYYY-MM, Shiller Total Return CAPE, its 30-year mean) → extra
+    trCape* fields on the USA row (Bunn & Shiller 2014: dividends reinvested,
+    so the payout mix — dividends vs buybacks — no longer biases the ratio)."""
     cache = _load_cache()
     new_cache = dict(cache)
     stale = []
@@ -258,8 +262,16 @@ def calc_regional_expected_return(us_expected_inflation=None, us_10y=None, us_fc
             m = (cs["capeRef"] / cs["cape"]) ** (1 / 10)
             adj = round(100 * (m - 1), 2)
             er_rev = round(100 * ((1 + er / 100) * m - 1), 2)
+        tr = {}
+        if reg["key"] == "USA" and us_tr_cape:
+            mt = (us_tr_cape[2] / us_tr_cape[1]) ** (1 / 10)
+            tr = {"trCape": us_tr_cape[1], "trCapeRef": us_tr_cape[2], "trCapeAsOf": us_tr_cape[0],
+                  "trValuationAdjPct": round(100 * (mt - 1), 2),
+                  "trErReversionPct": round(100 * ((1 + er / 100) * mt - 1), 2)}
+            tr["trErRevChfUnhedgedPct"] = to_chf(tr["trErReversionPct"], reg["cur"], False)
+            tr["trErRevChfHedgedPct"] = to_chf(tr["trErReversionPct"], reg["cur"], True)
         bond = bonds.get(reg["bond"])
-        rows.append({
+        rows.append({**tr,
             "key": reg["key"], "label": reg["label"], "currency": reg["cur"],
             "divYieldPct": dy, "divYieldAsOf": as_of, "divYieldSource": source,
             "realGrowthPct": REAL_GROWTH_PCT, "inflationPct": round(infl, 2), "inflationSource": infl_src,

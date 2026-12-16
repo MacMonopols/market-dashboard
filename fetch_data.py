@@ -17,7 +17,7 @@ import requests
 from datetime import datetime, timezone, timedelta
 from hyperscaler_capex import fetch_hyperscaler_capex
 from hyperscaler_funding import calc_hyperscaler_funding
-from valuation_yields import get_valuation_raw, calc_valuation_yields, calc_expected_return
+from valuation_yields import get_valuation_raw, calc_valuation_yields, calc_expected_return, get_shiller_tr_cape
 from regional_expected_return import calc_regional_expected_return
 from fund_flows import calc_fund_flows
 
@@ -2431,7 +2431,18 @@ def main():
             ks = sorted(cape)
             last30 = [cape[k] for k in ks[-360:]]
             us_cape = (ks[-1], round(cape[ks[-1]], 1), round(sum(last30) / len(last30), 1))
-        regional_er = calc_regional_expected_return(us_infl, us_10y, us_fcf, us_cape)
+        # USA Total Return CAPE (Shiller's ie_data.xls, optional): neutral to dividends vs buybacks
+        us_tr_cape = None
+        shiller, shiller_stale = get_shiller_tr_cape()
+        trc = (shiller or {}).get("trCape") or {}
+        if len(trc) >= 360:
+            ks = sorted(trc)
+            last30 = [trc[k] for k in ks[-360:]]
+            us_tr_cape = (ks[-1], round(trc[ks[-1]], 1), round(sum(last30) / len(last30), 1))
+        regional_er = calc_regional_expected_return(us_infl, us_10y, us_fcf, us_cape, us_tr_cape)
+        if us_tr_cape:
+            print(f"[TR CAPE {us_tr_cape[1]} vs 30y {us_tr_cape[2]}, {us_tr_cape[0]}"
+                  + (" STALE" if shiller_stale else "") + "]", end=" ")
         print("OK " + ", ".join(f"{r['key']} {r['erConstantPct']:.1f}% (DY {r['divYieldPct']}%, {r['divYieldSource']})"
                                  for r in regional_er["regions"]))
     except Exception as e:

@@ -44,7 +44,8 @@ Known gaps vs the paper (kept visible in the chart note):
 
 CAPE and long rate: multpl.com monthly tables (Shiller data, updated daily
 for the current month). Shiller's own ie_data.xls moves URL on every update
-and needs xlrd, hence multpl. On any fetch failure the last good result is
+and needs xlrd, hence multpl. It is read only for the Total Return CAPE
+(get_shiller_tr_cape(), own cache, optional), which multpl does not publish. On any fetch failure the last good result is
 taken from VALUATION_CACHE_PATH (git-ignored) and flagged stale.
 """
 
@@ -179,6 +180,69 @@ def _fetch_raw():
         time.sleep(1)
     raw["fetchedAt"] = date.today().isoformat()
     return raw
+
+
+SHILLER_PAGE_URL = "https://shillerdata.com/"
+SHILLER_CACHE_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                                  "shiller_cape_cache.json")
+
+
+def _fetch_shiller_cape():
+    """{"cape": {YYYY-MM: v}, "trCape": {...}} from Shiller's ie_data.xls, sheet
+    "Data". The file's URL changes on each update, so it is looked up on the
+    data page. Columns found by their header ("CAPE" / "TR CAPE" in row 8);
+    dates are like 2026.1 = October (YYYY.MM)."""
+    import xlrd                              # optional: only this function needs it
+    r = requests.get(SHILLER_PAGE_URL, timeout=30, headers={"User-Agent": "Mozilla/5.0"})
+    r.raise_for_status()
+    m = re.search(r'href="([^"]*ie_data\.xls[^"]*)"', r.text)
+    if not m:
+        raise ValueError("ie_data.xls link not found on shillerdata.com")
+    url = m.group(1).replace("&amp;", "&")
+    if url.startswith("//"):
+        url = "https:" + url
+    x = requests.get(url, timeout=60, headers={"User-Agent": "Mozilla/5.0"})
+    x.raise_for_status()
+    sh = xlrd.open_workbook(file_contents=x.content).sheet_by_name("Data")
+    head_row = next(i for i in range(15) if sh.cell_value(i, 0) == "Date")
+    heads = [str(sh.cell_value(head_row, c)).strip() for c in range(sh.ncols)]
+    cols = {"cape": heads.index("CAPE"), "trCape": heads.index("TR CAPE")}
+    out = {"cape": {}, "trCape": {}}
+    for i in range(head_row + 1, sh.nrows):
+        d = sh.cell_value(i, 0)
+        if not isinstance(d, float):
+            continue
+        y = int(d)
+        key = f"{y}-{int(round((d - y) * 100)):02d}"
+        for k, c in cols.items():
+            v = sh.cell_value(i, c)
+            if isinstance(v, float) and v > 0:
+                out[k][key] = round(v, 3)
+    if len(out["trCape"]) < 1000:
+        raise ValueError(f"TR CAPE series too short ({len(out['trCape'])} months)")
+    out["fetchedAt"] = date.today().isoformat()
+    return out
+
+
+def get_shiller_tr_cape():
+    """(data, stale) or (None, False). Never raises: the TR CAPE is an extra."""
+    try:
+        data = _fetch_shiller_cape()
+        try:
+            with open(SHILLER_CACHE_PATH, "w") as f:
+                json.dump(data, f)
+        except OSError as e:
+            print(f"  ⚠ could not write Shiller cache: {e}")
+        return data, False
+    except Exception as e:
+        try:
+            with open(SHILLER_CACHE_PATH) as f:
+                data = json.load(f)
+            print(f"  ⚠ Shiller TR CAPE failed ({e}) — using cache from {data['fetchedAt']}")
+            return data, True
+        except (OSError, json.JSONDecodeError, KeyError):
+            print(f"  ⚠ Shiller TR CAPE failed ({e}), no cache — shown without it")
+            return None, False
 
 
 def get_valuation_raw():

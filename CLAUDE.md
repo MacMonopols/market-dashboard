@@ -603,6 +603,16 @@ IRLTLT01CHM156N) for the premium.
   30y avg ~29, dot-com peak 44 — our Shiller data gives 36.4 (Nov 2026),
   29.0 and 44.2 (Dec 1999), while Siblis' level is lower (35.9 vs Shiller
   40.4 in Sept 2026). Reversion adj USA: −2.3 %/yr (was −4.0 with Siblis).
+  **Total Return CAPE** (same day, user's request — buybacks bias the classic
+  CAPE up): `get_shiller_tr_cape()` in valuation_yields.py reads Shiller's
+  `ie_data.xls` (link looked up on shillerdata.com, its URL changes each
+  update; needs **xlrd**, added to the workflow's pip install), cache
+  `shiller_cape_cache.json` (git-ignored); never raises, no xlrd / no fetch
+  → cache or no TR rows. USA row gets `trCape`, `trCapeRef` (30y mean),
+  `trValuationAdjPct`, `trErReversionPct` (+ CHF), shown in purple under
+  the CAPE figures; the main reversion stays on the classic CAPE. Dec 2026:
+  TR CAPE 40.8 vs 30y mean 31.6 (peak 48.1 Dec 1999) → −2.5 %/yr, vs
+  classic 38.3 / 29.0 / 44.2.
 - **Why no historical lines**: Gordon per country on the JST Macrohistory
   Database (R6, 1870-2020) failed outside the US (trailing dividend growth
   unstable, R² 0.0-0.3; Swiss series has 1926-59 gaps and implausible

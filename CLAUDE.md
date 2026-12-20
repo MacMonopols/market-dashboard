@@ -1,5 +1,22 @@
 # market-dashboard
 
+## Missing last daily close on Yahoo — `fill_missing_last_close()`, set up 2026-12-20
+
+User asked why Commodities showed +30 % in CHF with +18 % in USD and USDCHF
++9.5 %. Mostly compounding (1.18 × 1.095 = 1.292), the rest a date mismatch:
+Yahoo's daily close of Fri 18 Dec was NaN for 19 European ETFs (.L, .SW,
+.DE, .AS), so those rows stood on 17 Dec while USDCHF and the US ETFs were
+on the 18th. `fill_missing_last_close()` in `fetch_data.py` (called from
+`batch_fetch` and `fetch_weekly`, before `fix_unrecorded_splits`) appends
+`regularMarketPrice` from the history metadata when the last close is older
+than the last expected weekday session (today from 18:00 UTC, else the
+previous weekday) and the quote is dated after it; logs a `⚠` line. A real
+close is never replaced; on a holiday the quote is old, so nothing changes.
+One extra request per late ticker (~5 s for 19). Checked live: Commodities
+30.03 → 29.90, SPI 13.35 → 14.46, Small Cap 17.79 → 19.37, Gold −7.53 →
+−8.27; 57 of 76 tickers unchanged. Not fixable this way: `IWVL.SW` (Value
+Factor), whose Yahoo quote itself dates from 14 Dec (bars flat at 74.05).
+
 ## YTD Dashboard S&P 500 sectors (US drill-down) — set up 2026-12-15
 
 User's request (from an "Exhibit 8 — 2026 S&P 500 Sector Returns" bar

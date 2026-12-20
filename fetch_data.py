@@ -1759,6 +1759,51 @@ def annualized_return(chf_series, years):
     ann = (end_price / start_price) ** (1 / actual_years) - 1
     return round(ann * 100, 2)
 
+def _last_expected_session():
+    """Date of the latest weekday whose session should already have a daily bar
+    (today from 18:00 UTC, otherwise the previous weekday)."""
+    now = datetime.now(timezone.utc)
+    d = now.date() if now.hour >= 18 else now.date() - timedelta(days=1)
+    while d.weekday() >= 5:
+        d -= timedelta(days=1)
+    return d
+
+def fill_missing_last_close(series, ticker):
+    """Append Yahoo's last market price when the latest daily close is missing.
+
+    Found 2026-12-20: on Saturday 19 Dec almost every European ETF (.L, .SW,
+    .DE, .AS) had NaN as its daily close of Friday 18 Dec, although the quote
+    itself (regularMarketPrice / regularMarketTime) was there. Those rows
+    stayed on 17 Dec while USDCHF and the US ETFs were on the 18th. The price
+    is only added for a weekday AFTER the last close in the series, so a real
+    close is never replaced, and a holiday (older quote) changes nothing.
+    One extra request per ticker, only for tickers that look late."""
+    if not series:
+        return series
+    last_date = datetime.fromtimestamp(series[-1][0], timezone.utc).date()
+    if last_date >= _last_expected_session():
+        return series
+    try:
+        tk = yf.Ticker(ticker)
+        tk.history(period="5d", interval="1d")
+        meta  = tk.history_metadata or {}
+        price = meta.get("regularMarketPrice")
+        mtime = meta.get("regularMarketTime")
+        if not price or not mtime:
+            return series
+        # trading date on the exchange's own clock; bars are stamped 00:00 UTC
+        quote_date = datetime.fromtimestamp(
+            int(mtime) + int(meta.get("gmtoffset") or 0), timezone.utc).date()
+        if quote_date <= last_date or quote_date.weekday() >= 5:
+            return series
+        ts = int(datetime(quote_date.year, quote_date.month, quote_date.day,
+                          tzinfo=timezone.utc).timestamp())
+        print(f"\n  ⚠ {ticker}: no daily close for {quote_date} — using last market price {price}",
+              end="", flush=True)
+        return series + [(ts, float(price))]
+    except Exception:
+        return series
+
 def fetch_weekly(ticker):
     """Lädt 1 Jahr Tagesschlusskurse. Gibt Liste [(timestamp_int, close_float)] zurück.
 
@@ -1776,8 +1821,8 @@ def fetch_weekly(ticker):
         if hasattr(df.columns, "levels"):
             df.columns = df.columns.get_level_values(0)
         closes = df["Close"].dropna()
-        result = fix_unrecorded_splits(
-            [(int(ts.timestamp()), float(c)) for ts, c in closes.items()], ticker)
+        result = fix_unrecorded_splits(fill_missing_last_close(
+            [(int(ts.timestamp()), float(c)) for ts, c in closes.items()], ticker), ticker)
         return result if len(result) >= 10 else None
     except Exception:
         return None
@@ -1981,6 +2026,7 @@ def batch_fetch(tickers_ccys):
                 continue
             closes = sub["Close"].dropna()
             series = [(int(ts.timestamp()), float(c)) for ts, c in closes.items()]
+            series = fill_missing_last_close(series, ticker)
             series = fix_unrecorded_splits(series, ticker)
             if len(series) >= 10:
                 result[ticker] = series

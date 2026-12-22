@@ -953,7 +953,7 @@
       const srcNote = acwi.source === 'ishares' ? 'live iShares ACWI holdings'
                     : acwi.source ? 'stockanalysis.com fallback, approx.'
                     : 'unavailable';
-      dateLabel = `${region.name} · Country weights from MSCI ACWI holdings (${srcNote}, ${acwi.asOf || '—'})`;
+      dateLabel = `${region.name} · Country weights from MSCI ACWI holdings (${srcNote}, ${acwi.asOf || '—'})${acwi.stale ? ' · ⚠ live update failed, last published values' : ''}`;
       if (segments.some(sg => countryEntry(sg.name)?.topHoldings?.length))
         dateLabel += ' · Click a country for its largest stocks';
     }
@@ -1035,7 +1035,7 @@
     const acwi = LD.acwiCountryWeights;
     document.getElementById('mktcap-date').textContent =
       `${seg.flag || ''} ${seg.name} · ${c.pct.toFixed(1)}% of MSCI ACWI · Largest stocks, weight within the country `
-      + `(share classes merged) · iShares ACWI holdings, ${acwi.asOf || '—'} · $ = country total × weight`;
+      + `(share classes merged) · iShares ACWI holdings, ${acwi.asOf || '—'}${acwi.stale ? ' (cached)' : ''} · $ = country total × weight`;
     renderDonut('mktcap-svg', 'mktcap-legend', segs,
       [[countryT != null ? `$${countryT.toFixed(1)}T` : `${c.pct.toFixed(1)}%`, 13, 700, '#1a2533'],
        [seg.name.length > 14 ? seg.name.split(' ')[0] : seg.name, 8, 400, '#6b7a8d']],
@@ -1058,7 +1058,7 @@
                     : spy.source === 'stockanalysis' ? 'stockanalysis.com (fallback)'
                     : '—';
     document.getElementById('spy-top10-date').textContent =
-      `As of ${spy.asOf} · Source: ${srcLabel} · S&P 500 is a subset of the Russell 3000 US Market total above`;
+      `As of ${spy.asOf}${spy.stale ? ' (cached — live fetch failed)' : ''} · Source: ${srcLabel} · S&P 500 is a subset of the Russell 3000 US Market total above`;
 
     const palette = ["#003a5c", "#1a5c80", "#347da3", "#4e9ec6", "#68bfe9",
                       "#82c8dc", "#9cd1cf", "#b6dac2", "#c8e3d5", "#dcefe0"];
@@ -1141,7 +1141,7 @@
     const jpHist = (jp.history || []).map(r => ({ date: r.date, us_pct: r.pct }));
     const jpDev  = (jp.historyDeveloped || []).map(r => ({ date: r.date, us_pct: r.pct }));
     document.getElementById('us-share-date').textContent =
-      `As of ${data.asOf} · Source: Yahoo Finance (SPY, EFA, EEM, S&P 500, MSCI World, Nikkei 225), FRED (USD/JPY), scaled from the Dimensional Q2 2026 baseline`;
+      `As of ${data.asOf}${data.stale ? ' (cached — live fetch failed)' : ''} · Source: Yahoo Finance (SPY, EFA, EEM, S&P 500, MSCI World, Nikkei 225), FRED (USD/JPY), scaled from the Dimensional Q2 2026 baseline`;
 
     const history = data.history;
     const latest  = history[history.length - 1].us_pct;

@@ -1035,7 +1035,7 @@
 
     document.getElementById(`${idPrefix}-card`).style.display = '';
     document.getElementById(`${idPrefix}-date`).textContent =
-      `${data.factorTicker} vs ${data.capWeightedTicker} · As of ${data.asOf} · Source: Yahoo Finance (monthly close)`;
+      `${data.factorTicker} vs ${data.capWeightedTicker} · As of ${data.asOf}${data.stale ? ' (cached — live fetch failed)' : ''} · Source: Yahoo Finance (monthly close)`;
 
     const history = data.history;
     const latest  = history[history.length - 1].ratio_rebased;

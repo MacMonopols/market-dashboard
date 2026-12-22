@@ -540,7 +540,7 @@
     `Figures are trailing-twelve-month (TTM) sums from quarterly SEC EDGAR XBRL filings (10-Q/10-K), to smooth seasonality.
     Capex = capital expenditure (cash flow statement). FCF = operating cash flow − capex.
     History length varies by company depending on which XBRL tags are available: ${spans}.<br>
-    Not investment advice. Data: SEC EDGAR company-concept API (data.sec.gov), updated ${LD.fetchedAt}.`;
+    Not investment advice. Data: SEC EDGAR company-concept API (data.sec.gov), ${LD.hyperscalerCapex?.stale ? '⚠ live update failed, last published values kept' : `updated ${LD.fetchedAt}`}.`;
 
 })();
 </script>

@@ -1,5 +1,28 @@
 # market-dashboard
 
+## Last published values as fallback — `published_fallback.py`, set up 2026-12-22
+
+The valuation-yields and Gordon cards were blank after every GitHub Actions
+run since late November: a failed fetch published `null`, and the
+`*_cache.json` files are git-ignored, so the runner never has them (only runs
+on the user's Mac filled the cards). Now an empty dataset is taken from the
+last published `live_data.js` (present in the checkout), flagged `stale`,
+with its own `asOf` kept.
+- `carry_over(key, value, published)` runs on all dict / `None` datasets just
+  before the write in `fetch_data.py`, and earlier for `valuationYields` /
+  `expectedReturn`, because the regional table needs them (US 10Y, FCF-basis
+  row; US CAPE from the published earnings yield, `us_cape_from_yields()`).
+- Stubs with an empty list count as missing (`MAIN_LIST`): add a new dataset
+  there if its failure value is not `None`. `regionalExpectedReturn.stale` is
+  a LIST, `largestStocks` uses `recon.stale`; both handled.
+- Not covered: single rows inside `mainMarkets` / `subMarkets` /
+  `longTermMarkets`, and `mag7` / `worldMktCap` have no stale label.
+- **Root cause still open**: multpl.com (CAPE, 10Y, S&P price, dividend yield)
+  refused every connection on 2026-12-22, also from the Mac; the last good
+  fetch is 2026-11-23 while FRED answers. The two cards stay frozen at that
+  date until multpl returns or another source replaces it (candidate:
+  Shiller's `ie_data.xls`, already read by `get_shiller_tr_cape()`).
+
 ## Robocap tab — `robocap.html`, set up 2026-12-22
 
 New page (nav entry "Robocap" on all pages after Enam India), at the user's

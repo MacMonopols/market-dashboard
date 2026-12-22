@@ -2447,6 +2447,10 @@ def main():
     valuation_raw, valuation_stale = None, False
     try:
         valuation_raw, valuation_stale = get_valuation_raw()
+        pub_asof = (published.get("valuationYields") or {}).get("asOf") or ""
+        if valuation_stale and pub_asof > valuation_raw["fetchedAt"]:
+            valuation_raw = None      # the published values are newer than the local cache
+            raise ValueError(f"local cache older than the published values ({pub_asof})")
         valuation_yields = calc_valuation_yields(valuation_raw, valuation_stale)
         fy = valuation_yields["fcfYield"]
         print(f"OK FCF {fy[-1]['pct']:.2f}% ({fy[-1]['date']}), EY {valuation_yields['earningsYield'][-1]['pct']:.2f}%, "
@@ -2486,7 +2490,7 @@ def main():
             us_fcf = {"smooth": expected_return["expectedFcfSmooth"][-1],
                       "reversion": (expected_return.get("expectedFcfReversion") or [None])[-1],
                       "ahp": expected_return.get("ahpToday")}
-        # USA CAPE = live Shiller CAPE (multpl) vs its 30-year mean, not Siblis
+        # USA CAPE = live Shiller CAPE vs its 30-year mean, not Siblis
         us_cape = None
         cape = (valuation_raw or {}).get("cape") or {}
         if len(cape) >= 360:

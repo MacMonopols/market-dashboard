@@ -21,7 +21,7 @@ style, for each region:
 - Expected inflation: Cleveland Fed 10y expectations for USD regions (FRED
   EXPINF10YR; regions measured in USD take USD inflation, i.e. PPP), a fixed
   assumption for CHF (SNB price stability = 0-2 %).
-- CAPE and reference level: USA = Shiller CAPE (multpl.com, live, passed in
+- CAPE and reference level: USA = Shiller CAPE (ie_data.xls, live, passed in
   by fetch_data.py as us_cape) vs its own 30-year mean; other regions entered
   by hand each quarter in CAPE_SNAPSHOT (Siblis Research / Research
   Affiliates); no free CAPE history by region.
@@ -164,7 +164,7 @@ def _load_cache():
         return {}
 
 
-US_CAPE_SOURCE = "USA: Shiller CAPE (multpl.com, Shiller data), reference = its 30-year mean"
+US_CAPE_SOURCE = "USA: Shiller CAPE (shillerdata.com), reference = its 30-year mean"
 
 
 def calc_regional_expected_return(us_expected_inflation=None, us_10y=None, us_fcf=None, us_cape=None,

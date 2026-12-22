@@ -513,7 +513,7 @@
 (function () {
   const LD = (typeof LIVE_DATA !== "undefined") ? LIVE_DATA : null;
   document.getElementById("subtitle").textContent = LD
-    ? "As of " + LD.fetchedAt + "  ·  Sources: FRED (BEA, Fed Z.1), multpl.com (Shiller data), MSCI, JST Macrohistory"
+    ? "As of " + LD.fetchedAt + "  ·  Sources: FRED (BEA, Fed Z.1), Robert Shiller (shillerdata.com), MSCI, JST Macrohistory"
     : "⚠ No data — run: python3 fetch_data.py";
   if (!LD) return;
   document.getElementById("footer").innerHTML =
@@ -541,7 +541,7 @@
     const last = a => a.length ? a[a.length - 1] : null;
     const qLabel = d => d.slice(0, 4) + ' Q' + Math.ceil(+d.slice(5, 7) / 3);
     document.getElementById('valuation-yields-date').textContent =
-      `As of ${data.asOf}${data.stale ? ' (cached — live fetch failed)' : ''} · FCF yield to ${qLabel(last(fcf).date)} · Sources: FRED (BEA NIPA, Fed Z.1), multpl.com (Shiller data)`;
+      `As of ${data.asOf}${data.stale ? ' (cached — live fetch failed)' : ''} · FCF yield to ${qLabel(last(fcf).date)} · Sources: FRED (BEA NIPA, Fed Z.1, GS10), Robert Shiller (shillerdata.com${data.shillerFileDate ? `, file of ${data.shillerFileDate}` : ''})`;
     document.getElementById('valuation-fcf-pct').textContent = last(fcf).pct.toFixed(1) + '%';
     if (ey.length) document.getElementById('valuation-ey-pct').textContent =
       last(ey).pct.toFixed(1) + '%' + (data.capeLatest ? `  (CAPE ${(+data.capeLatest).toFixed(1)})` : '');
@@ -685,7 +685,7 @@
     const ed = data.expectedDividend, ef = data.expectedFcf || [];
     const last = a => a.length ? a[a.length - 1] : null;
     document.getElementById('expected-return-date').textContent =
-      `As of ${data.asOf}${data.stale ? ' (cached — live fetch failed)' : ''} · Sources: multpl.com (Shiller data), FRED (BEA NIPA, Fed Z.1) · nominal, USD`;
+      `As of ${data.asOf}${data.stale ? ' (cached — live fetch failed)' : ''} · Sources: Robert Shiller (shillerdata.com${data.shillerFileDate ? `, file of ${data.shillerFileDate}` : ''}), FRED (BEA NIPA, Fed Z.1) · nominal, USD`;
     if (ef.length) document.getElementById('er-fcf-pct').textContent =
       last(ef).pct.toFixed(1) + '%';
     const es = data.expectedFcfSmooth || [];

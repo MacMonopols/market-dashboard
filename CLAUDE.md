@@ -17,11 +17,32 @@ with its own `asOf` kept.
   a LIST, `largestStocks` uses `recon.stale`; both handled.
 - Not covered: single rows inside `mainMarkets` / `subMarkets` /
   `longTermMarkets`, and `mag7` / `worldMktCap` have no stale label.
-- **Root cause still open**: multpl.com (CAPE, 10Y, S&P price, dividend yield)
-  refused every connection on 2026-12-22, also from the Mac; the last good
-  fetch is 2026-11-23 while FRED answers. The two cards stay frozen at that
-  date until multpl returns or another source replaces it (candidate:
-  Shiller's `ie_data.xls`, already read by `get_shiller_tr_cape()`).
+- If the local cache is OLDER than the published values, the published ones
+  win (`valuationYields` / `expectedReturn` only).
+- Root cause (multpl.com refusing connections) solved the same day, next
+  section.
+
+## Shiller's file replaces multpl.com — set up 2026-12-22
+
+multpl.com refused every connection (Mac 2026-12-22; last good fetch
+2026-11-23), so CAPE, S&P 500 price and dividend now come from Shiller's own
+`ie_data.xls` (`_fetch_shiller()` in `valuation_yields.py`, link looked up on
+shillerdata.com, one download per run shared with the TR CAPE). Sections
+below that say "multpl" now mean this file.
+- **10Y = FRED `GS10`** from 1953; Shiller before that and for the months
+  GS10 lacks. Reason: his file has a wrong 2019-07 value (1.63, GS10 2.06).
+- Dividends lag a few months: the last one is carried forward (same result
+  as multpl); yield = D / P.
+- **Compared with the last multpl cache** (1,750–1,870 common months to
+  2026-10): mean gap CAPE 0.02 %, price 0.001 %, dividend yield 0.08 %
+  (rounding), largest CAPE gap 0.8 % (2026-10); with the same FRED data the
+  Gordon fits (R², mean gaps) are identical.
+- **Less fresh than multpl**: updated about once a month, last month =
+  close at the update. The page shows "file of <date>" (`shillerFileDate`).
+- **Needs `xlrd`**: in the workflow; NOT in the Mac's system Python
+  (2026-12-22), where a local run falls back to cache / published values.
+- At 2026-12-22: CAPE 38.3 (30y mean 29.0), 10Y 5.07, FCF yield 3.06 % (2026
+  Q3), E[R] FCF smoothed 8.1 %, dividend 7.2 %, USA with CAPE reversion 2.5 %.
 
 ## Robocap tab — `robocap.html`, set up 2026-12-22
 

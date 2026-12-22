@@ -42,10 +42,10 @@ Known gaps vs the paper (kept visible in the chart note):
   residence-basis adjustment to V and data vintages. The published 2.59 %
   point is therefore drawn as a marker next to the rebuilt line.
 
-CAPE and long rate: multpl.com monthly tables (Shiller data, updated daily
-for the current month). Shiller's own ie_data.xls moves URL on every update
-and needs xlrd, hence multpl. It is read only for the Total Return CAPE
-(get_shiller_tr_cape(), own cache, optional), which multpl does not publish. On any fetch failure the last good result is
+CAPE, TR CAPE, long rate, S&P 500 price and dividend: Shiller's own monthly
+file ie_data.xls (needs xlrd), since 2026-12-22; 10Y = FRED GS10 from 1953. multpl.com, used before, has
+refused every connection since late November 2026. The file is refreshed about
+once a month, so its last month can lag (`shillerFileDate`). On any fetch failure the last good result is
 taken from VALUATION_CACHE_PATH (git-ignored) and flagged stale.
 """
 
@@ -56,18 +56,19 @@ import os
 import re
 import time
 from datetime import date
+from email.utils import parsedate_to_datetime
+from functools import lru_cache
 
 import requests
-from bs4 import BeautifulSoup
 
 FRED_CSV_URL = "https://fred.stlouisfed.org/graph/fredgraph.csv"
-MULTPL_CAPE_URL = "https://www.multpl.com/shiller-pe/table/by-month"
-MULTPL_10Y_URL = "https://www.multpl.com/10-year-treasury-rate/table/by-month"
 
 NIPA_FLOWS_BN = ["A451RC1Q027SBEA", "A442RC1Q027SBEA", "W321RC1Q027SBEA",
                  "W323RC1Q027SBEA", "A054RC1Q027SBEA"]
 Z1_INVEST_M = ["BOGZ1FA105019985Q", "FBGFEEQ027S"]
 Z1_VALUE_M = ["BOGZ1LM102010405Q", "BOGZ1LM792010405Q"]
+
+TEN_YEAR_SERIES = "GS10"
 
 FCF_START = "1952-01-01"      # annual before 1952 on FRED; the paper's quarterly sample starts 1952
 CAPE_START = "1881-01"        # first month with 10 full years of earnings in Shiller's data
@@ -88,7 +89,7 @@ VALUATION_METHODOLOGY_NOTE = (
     "most likely because the paper's FDI/residence adjustment to enterprise value is not replicated. "
     "Treat the last two years of the rebuilt line as indicative. Earnings yield = 1 / Shiller CAPE "
     "(10-year average of real earnings, so a real yield); 10Y = Shiller long rate before 1953, then "
-    "the 10-year Treasury (nominal). Sources: FRED, multpl.com (Shiller data)."
+    "the 10-year Treasury (nominal). Sources: FRED, Robert Shiller (ie_data.xls)."
 )
 
 
@@ -114,33 +115,6 @@ def _fetch_fred_series(series_id, tries=3):
             last_err = e
             time.sleep(2 + 3 * attempt)
     raise RuntimeError(f"FRED {series_id}: {last_err}")
-
-
-_MONTHS = {m: i for i, m in enumerate(
-    ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"], 1)}
-
-
-def _fetch_multpl_monthly(url):
-    """{YYYY-MM: float} from a multpl.com 'table/by-month' page. The table is
-    newest first and its top row is today's value inside the current month,
-    which then repeats that month: the first-seen (= latest) value wins."""
-    r = requests.get(url, timeout=30, headers={"User-Agent": "Mozilla/5.0 (market-dashboard)"})
-    r.raise_for_status()
-    soup = BeautifulSoup(r.text, "html.parser")
-    out = {}
-    for tr in soup.select("#datatable tr"):
-        tds = [td.get_text(strip=True) for td in tr.find_all("td")]
-        if len(tds) < 2:
-            continue
-        m = re.match(r"([A-Z][a-z]{2}) \d{1,2}, (\d{4})", tds[0])
-        val = re.search(r"-?\d+(?:\.\d+)?", tds[1].replace(",", ""))
-        if not m or not val:
-            continue
-        key = f"{m.group(2)}-{_MONTHS[m.group(1)]:02d}"
-        out.setdefault(key, float(val.group()))
-    if len(out) < 1000:
-        raise ValueError(f"multpl table too short ({len(out)} rows): {url}")
-    return out
 
 
 def _quarter_end_month(fred_date):
@@ -171,10 +145,19 @@ def _fetch_raw():
     for sid in NIPA_FLOWS_BN + Z1_INVEST_M + Z1_VALUE_M:
         raw["fred"][sid] = _fetch_fred_series(sid)
         time.sleep(1)                     # FRED blocks bursts
-    raw["cape"] = _fetch_multpl_monthly(MULTPL_CAPE_URL)
-    raw["tenYear"] = _fetch_multpl_monthly(MULTPL_10Y_URL)
-    raw["spPrice"] = _fetch_multpl_monthly(MULTPL_PRICE_URL)
-    raw["spDivYield"] = _fetch_multpl_monthly(MULTPL_DIVYIELD_URL)
+    sh = _fetch_shiller()
+    raw["cape"], raw["spPrice"] = sh["cape"], sh["spPrice"]
+    # 10Y: official monthly GS10 from 1953; Shiller before, and for the months
+    # GS10 does not have yet (his file has a wrong value in 2019-07: 1.63, GS10 2.06)
+    gs10 = {d[:7]: v for d, v in _fetch_fred_series(TEN_YEAR_SERIES).items()}
+    raw["tenYear"] = {**sh["tenYear"], **gs10}
+    # Dividends lag the price by a few months: the last one is carried forward
+    raw["spDivYield"], div = {}, None
+    for m in sorted(sh["spPrice"]):
+        div = sh["dividend"].get(m, div)
+        if div is not None:
+            raw["spDivYield"][m] = round(100 * div / sh["spPrice"][m], 4)
+    raw["shillerFileDate"] = sh["fileDate"]
     for sid in (DEFLATOR_SERIES, EXPINF_SERIES):
         raw["fred"][sid] = _fetch_fred_series(sid)
         time.sleep(1)
@@ -187,12 +170,18 @@ SHILLER_CACHE_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)),
                                   "shiller_cape_cache.json")
 
 
-def _fetch_shiller_cape():
-    """{"cape": {YYYY-MM: v}, "trCape": {...}} from Shiller's ie_data.xls, sheet
+# our key → column header (header row of the sheet, "Date" in column 0)
+SHILLER_COLUMNS = {"spPrice": "P", "dividend": "D", "tenYear": "Rate GS10",
+                   "cape": "CAPE", "trCape": "TR CAPE"}
+
+
+@lru_cache(maxsize=1)                        # two callers, one download per run
+def _fetch_shiller():
+    """{key: {YYYY-MM: v}} for SHILLER_COLUMNS from Shiller's ie_data.xls, sheet
     "Data". The file's URL changes on each update, so it is looked up on the
-    data page. Columns found by their header ("CAPE" / "TR CAPE" in row 8);
-    dates are like 2026.1 = October (YYYY.MM)."""
-    import xlrd                              # optional: only this function needs it
+    data page. Dates are like 2026.1 = October (YYYY.MM). The last month is
+    partial (latest close at the time of the update)."""
+    import xlrd                              # only this function needs it
     r = requests.get(SHILLER_PAGE_URL, timeout=30, headers={"User-Agent": "Mozilla/5.0"})
     r.raise_for_status()
     m = re.search(r'href="([^"]*ie_data\.xls[^"]*)"', r.text)
@@ -206,8 +195,8 @@ def _fetch_shiller_cape():
     sh = xlrd.open_workbook(file_contents=x.content).sheet_by_name("Data")
     head_row = next(i for i in range(15) if sh.cell_value(i, 0) == "Date")
     heads = [str(sh.cell_value(head_row, c)).strip() for c in range(sh.ncols)]
-    cols = {"cape": heads.index("CAPE"), "trCape": heads.index("TR CAPE")}
-    out = {"cape": {}, "trCape": {}}
+    cols = {k: heads.index(h) for k, h in SHILLER_COLUMNS.items()}
+    out = {k: {} for k in cols}
     for i in range(head_row + 1, sh.nrows):
         d = sh.cell_value(i, 0)
         if not isinstance(d, float):
@@ -217,9 +206,14 @@ def _fetch_shiller_cape():
         for k, c in cols.items():
             v = sh.cell_value(i, c)
             if isinstance(v, float) and v > 0:
-                out[k][key] = round(v, 3)
-    if len(out["trCape"]) < 1000:
-        raise ValueError(f"TR CAPE series too short ({len(out['trCape'])} months)")
+                out[k][key] = round(v, 4)
+    for k in cols:
+        if len(out[k]) < 1000:
+            raise ValueError(f"Shiller series {k} too short ({len(out[k])} months)")
+    try:
+        out["fileDate"] = parsedate_to_datetime(x.headers["Last-Modified"]).date().isoformat()
+    except (KeyError, TypeError, ValueError):
+        out["fileDate"] = None
     out["fetchedAt"] = date.today().isoformat()
     return out
 
@@ -227,7 +221,8 @@ def _fetch_shiller_cape():
 def get_shiller_tr_cape():
     """(data, stale) or (None, False). Never raises: the TR CAPE is an extra."""
     try:
-        data = _fetch_shiller_cape()
+        sh = _fetch_shiller()
+        data = {k: sh[k] for k in ("cape", "trCape", "fetchedAt")}
         try:
             with open(SHILLER_CACHE_PATH, "w") as f:
                 json.dump(data, f)
@@ -246,7 +241,7 @@ def get_shiller_tr_cape():
 
 
 def get_valuation_raw():
-    """(raw, stale): live FRED + multpl data, or the last good cache. Shared by
+    """(raw, stale): live FRED + Shiller data, or the last good cache. Shared by
     calc_valuation_yields() and calc_expected_return() so FRED is hit once."""
     try:
         raw = _fetch_raw()
@@ -275,7 +270,7 @@ def calc_valuation_yields(raw=None, stale=False):
                             {s: f[s] for s in Z1_VALUE_M})
     ey = [{"date": d, "pct": round(100 / v, 3)}
           for d, v in sorted(raw["cape"].items()) if d >= CAPE_START and v > 0]
-    ten = [{"date": d, "pct": v} for d, v in sorted(raw["tenYear"].items()) if d >= CAPE_START]
+    ten = [{"date": d, "pct": round(v, 2)} for d, v in sorted(raw["tenYear"].items()) if d >= CAPE_START]
     fcf_mean = round(sum(r["pct"] for r in fcf) / len(fcf), 2) if fcf else None
 
     return {
@@ -284,7 +279,8 @@ def calc_valuation_yields(raw=None, stale=False):
         "fcfYield": fcf,
         "fcfMeanPct": fcf_mean,
         "earningsYield": ey,
-        "capeLatest": raw["cape"][max(raw["cape"])],
+        "capeLatest": round(raw["cape"][max(raw["cape"])], 2),
+        "shillerFileDate": raw.get("shillerFileDate"),
         "tenYear": ten,
         "ahpPublished": AHP_PUBLISHED,
         "note": VALUATION_METHODOLOGY_NOTE,
@@ -307,10 +303,6 @@ def calc_valuation_yields(raw=None, stale=False):
 #     reinvested monthly (Shiller method: (P_t + D_t/12) / P_{t-1}),
 #     annualized over the NEXT 1, 5 and 10 years, plotted at the start date.
 
-MULTPL_PRICE_URL = "https://www.multpl.com/s-p-500-historical-prices/table/by-month"
-# NB: multpl's "S&P 500 Dividend" table is inflation-adjusted; the dividend
-# YIELD table is a plain nominal ratio, so nominal D = yield × price.
-MULTPL_DIVYIELD_URL = "https://www.multpl.com/s-p-500-dividend-yield/table/by-month"
 GVA_SERIES = "A451RC1Q027SBEA"
 GROWTH_YEARS = 10
 # Smoothed g for a third line: trailing 20y REAL growth of corporate GVA
@@ -340,7 +332,7 @@ HORIZONS = (1, 5, 10)
 EXPECTED_RETURN_METHODOLOGY_NOTE = (
     "Expected return = Gordon growth model, E[R] = yield × (1 + g) + g, using only data known at "
     "each date. Dividend version: S&P 500 trailing dividend yield + trailing 10-year growth of the "
-    "nominal dividend (Shiller data via multpl.com). FCF version: US corporate-sector FCF yield "
+    "nominal dividend (Shiller data). FCF version: US corporate-sector FCF yield "
     "(card above) + trailing 10-year growth of nominal corporate gross value added (BEA, via FRED). "
     "Dashed FCF line: same yield with a smoothed g = trailing 20-year real growth of corporate value "
     "added + expected inflation (Cleveland Fed 10-year, from 1982; trailing 10-year GDP-deflator "
@@ -523,7 +515,7 @@ def calc_expected_return(raw=None, stale=False, fcf_yield=None):
                            "growthPct": sm[-1]["growthPct"],
                            "constantPct": round(100 * e0, 2),
                            "reversionPct": round(100 * ((1 + e0) * m - 1), 2)}
-    res.update({"asOf": raw["fetchedAt"], "stale": stale, "note": EXPECTED_RETURN_METHODOLOGY_NOTE})
+    res.update({"asOf": raw["fetchedAt"], "stale": stale, "shillerFileDate": raw.get("shillerFileDate"), "note": EXPECTED_RETURN_METHODOLOGY_NOTE})
     return res
 
 

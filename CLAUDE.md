@@ -1,5 +1,40 @@
 # market-dashboard
 
+## Robocap tab — `robocap.html`, set up 2026-12-22
+
+New page (nav entry "Robocap" on all pages after Enam India), at the user's
+request "like ENAM and Impactfull": RoboCap UCITS Fund, USD Institutional
+Founder class **IE00BYZB6R47** (launched 4.1.2016 at 100), USD, net of fees.
+User: longest possible daily history, the flyer (Nov 2026 newsletter PDF)
+where it is missing. `robocap.py` (`calc_robocap()` → `LD.robocap`), cache
+`robocap_cache.json` (git-ignored), `stale: true` on fallback. Page CSS and
+`drawChart()` copied from impactfull.html (`padR` 98).
+- **Fund line, three sources**:
+  - From 2.1.2019: the class's own daily NAV, Yahoo `0P00016V8C`, used as is.
+    No free daily USD NAV before that was found.
+  - 14.7.2016 – 31.12.2018: flyer month-ends (`FLYER_MONTHLY`), with the
+    daily SHAPE of the currency-hedged GBP Founder class (`0P00016V8A.L`)
+    in between, rescaled each month to hit the flyer exactly (monthly gap
+    GBP vs USD ≤ 0.22 pt). An estimate, said and shaded on the page.
+  - Jan – Jun 2016: flyer month-ends only.
+- **Checked**: NAV vs flyer at 30.11.2026 equal within 0.01 pt for all eight
+  printed periods (since launch 308.19 %); monthly returns since 2019 within
+  0.03 pt except Dec 2019 (NAV 1.91 vs flyer 1.81; the flyer's own 2019 total
+  of 20.10 % supports the NAV). A new flyer needs no update: later months are
+  a cross-check only (`flyerCheck`).
+- **Benchmarks = our choice** (the flyer names none): MSCI ACWI NR USD (MSCI
+  endpoint, 892400, default), Nasdaq 100 = `QQQ`, robotics peer = `ROBO`
+  (US ETFs, total return after fees). `^XNDX` has no history on Yahoo;
+  `BOTZ` starts only in Sept 2016. All are read on the fund's NAV dates.
+- Page: toggle `localStorage.rcBench`, ranges `rcRange`, 8 tiles, growth /
+  drawdown / relative charts, stats (since launch / 5 y / 3 y, full months,
+  plus max drawdown on daily data), monthly grid.
+- At 17.12.2026: NAV 425.25; YTD +21.5 % vs ACWI +5.1 / Nasdaq 100 +9.0 /
+  ROBO +2.1; since launch 14.1 % p.a. vs 11.4 / 18.8 / 10.6; 5 y 7.9 % p.a.
+  vs 9.2 / 12.3 / 0.9; max drawdown −43.4 % (daily).
+- `vol-options.html` does not have the entry: add it to `NAV_LINKS` in the
+  other repo.
+
 ## Missing last daily close on Yahoo — `fill_missing_last_close()`, set up 2026-12-20
 
 User asked why Commodities showed +30 % in CHF with +18 % in USD and USDCHF

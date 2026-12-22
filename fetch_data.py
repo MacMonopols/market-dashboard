@@ -2377,6 +2377,17 @@ def main():
         print(f"  ⚠ Enam failed: {e}")
         enam = None
 
+    # 5e10) Robocap tab: RoboCap UCITS USD Founder class vs MSCI ACWI,
+    #       Nasdaq 100 and the ROBO ETF, USD (robocap.py)
+    print("\nRobocap USD Founder vs MSCI ACWI / Nasdaq 100 / ROBO (USD) ...")
+    try:
+        from robocap import calc_robocap
+        robocap = calc_robocap()
+        print(f"  → as of {robocap['asOf']}" + (" (stale cache)" if robocap.get("stale") else ""))
+    except Exception as e:
+        print(f"  ⚠ Robocap failed: {e}")
+        robocap = None
+
     # 5f) World Value Factor vs World Cap-Weighted (live ETF prices, IWVL vs SWDA)
     next_step7 = next_step6 + 1
     print(f"\n[{next_step7}] World Value vs World Cap-Weighted ({WORLD_VALUE_TICKER} vs {WORLD_CAPWEIGHTED_TICKER})")
@@ -2565,6 +2576,7 @@ def main():
         "sectorRotation":  sector_rotation,
         "impactfull":      impactfull,
         "enam":            enam,
+        "robocap":         robocap,
         "worldValue":      world_value,
         "worldQuality":    world_quality,
         "worldSmallCap":   world_smallcap,

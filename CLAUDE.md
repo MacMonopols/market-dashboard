@@ -39,8 +39,9 @@ below that say "multpl" now mean this file.
   Gordon fits (R², mean gaps) are identical.
 - **Less fresh than multpl**: updated about once a month, last month =
   close at the update. The page shows "file of <date>" (`shillerFileDate`).
-- **Needs `xlrd`**: in the workflow; NOT in the Mac's system Python
-  (2026-12-22), where a local run falls back to cache / published values.
+- **Needs `xlrd`**: in the workflow, and installed on the Mac (2026-12-22,
+  `pip install --user`, system Python 3.9). Without it a run falls back to
+  cache / published values.
 - At 2026-12-22: CAPE 38.3 (30y mean 29.0), 10Y 5.07, FCF yield 3.06 % (2026
   Q3), E[R] FCF smoothed 8.1 %, dividend 7.2 %, USA with CAPE reversion 2.5 %.
 

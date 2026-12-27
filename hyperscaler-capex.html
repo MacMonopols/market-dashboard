@@ -116,6 +116,14 @@
     .chart-svg .ref-line { stroke: var(--oblique-red); stroke-width: 1; stroke-dasharray: 4,3; }
     .chart-svg .ref-label { font-family: "Helvetica Neue", Arial, sans-serif; fill: var(--oblique-red); font-size: 9.5px; }
     .method-note { font-size: 10.5px; color: var(--text-muted); line-height: 1.55; margin-top: 10px; }
+    .eb-head { font-size: 12.5px; line-height: 1.55; margin-bottom: 6px; }
+    .eb-sec { font-size: 11.5px; font-weight: 700; color: var(--hinder-teal); margin: 18px 0 2px; }
+    .eb-sec span { font-weight: 400; color: var(--text-muted); }
+    .eb-table { width: 100%; border-collapse: collapse; font-size: 11.5px; margin-top: 10px; }
+    .eb-table th { text-align: right; font-weight: 600; color: var(--text-muted); border-bottom: 1px solid var(--border); padding: 4px 6px; }
+    .eb-table td { text-align: right; padding: 3px 6px; border-bottom: 1px solid #eef2f5; }
+    .eb-table th:first-child, .eb-table td:first-child { text-align: left; }
+    .eb-wrap { overflow-x: auto; }
 
     .chart-legend {
       display: flex;
@@ -231,6 +239,26 @@
   <div class="card-subtitle" id="capex-ocf-sub">Above 100%, capex exceeds the cash the business generates — the gap has to be borrowed (or drawn from cash)</div>
   <svg id="capex-ocf-svg" class="chart-svg" viewBox="0 0 900 280"></svg>
   <div class="chart-legend" id="capex-ocf-legend"></div>
+</div>
+
+<div class="card" id="eb-card" style="display:none">
+  <div class="card-title">Earnings Bubble Monitor — AI Chip Makers</div>
+  <div class="card-subtitle">Felix Zulauf's thesis: not a valuation bubble but an earnings bubble — growth and margins at cyclical extremes, extrapolated by the market</div>
+  <div class="eb-head" id="eb-head"></div>
+  <div class="eb-sec">1 · Net income growth, TTM y/y <span>— slowing from ~100 % towards 20 % → 10 % is the warning</span></div>
+  <svg id="eb-growth-svg" class="chart-svg" viewBox="0 0 900 220"></svg>
+  <div class="chart-legend" id="eb-growth-legend"></div>
+  <div class="eb-sec">Net margin, TTM <span>— a roll-over from record levels is the warning</span></div>
+  <svg id="eb-margin-svg" class="chart-svg" viewBox="0 0 900 220"></svg>
+  <div class="chart-legend" id="eb-margin-legend"></div>
+  <div class="eb-wrap"><table class="eb-table" id="eb-table"></table></div>
+  <div class="eb-sec">2 · Semiconductor cycle (US, NAICS 3344), y/y <span>— production rising while chip prices fall = overcapacity</span></div>
+  <svg id="eb-cycle-svg" class="chart-svg" viewBox="0 0 900 220"></svg>
+  <div class="chart-legend" id="eb-cycle-legend"></div>
+  <div class="eb-sec">3 · Semiconductor index / S&amp;P 500 <span>— the market pricing it in when the ratio turns down</span></div>
+  <svg id="eb-sox-svg" class="chart-svg" viewBox="0 0 900 220"></svg>
+  <div class="chart-legend" id="eb-sox-legend"></div>
+  <div class="method-note" id="eb-note"></div>
 </div>
 
 <div class="footer" id="footer">
@@ -529,6 +557,67 @@
   renderLineChart('capex-ocf-svg', 'capex-ocf-legend', 'capexToOcfTTM',
     { suffix: '%', decimals: 0, colorMap: ISSUANCE_COLORS,
       refLines: [{ v: 100, label: '100% — capex = operating cash flow' }] });
+
+  // ── Earnings bubble monitor (earnings_bubble.py) ─────────
+  try { renderEarningsBubble(LD.earningsBubble); } catch (e) { console.error(e); }
+  function renderEarningsBubble(EB) {
+    if (!EB || !EB.quarters || !EB.quarters.length) return;
+    const pct = (v, d = 1) => v == null ? "—" : `${v > 0 ? "+" : ""}${v.toFixed(d)}%`;
+    const keep = arr => arr.filter(s => s.points.some(p => p.v !== null));
+    const qs = EB.quarters;
+    const qSeries = (key, name, color) => ({ name, color,
+      points: qs.map(q => ({ t: toT(q.quarter), v: q[key] })) });
+    const ex = EB.exLargest.join(" & ");
+    const exName = `Basket ex ${EB.basket.filter(b => EB.exLargest.includes(b.ticker)).map(b => b.name).join(" & ")}`;
+
+    renderLineChart('eb-growth-svg', 'eb-growth-legend', null, { suffix: '%', decimals: 0, forceZero: true,
+      series: keep([qSeries('basketGrowth', 'Basket', '#003a5c'),
+                    qSeries('exLargestGrowth', exName, '#E04822'),
+                    qSeries('nvdaGrowth', 'Nvidia', '#76b900')]) });
+    renderLineChart('eb-margin-svg', 'eb-margin-legend', null, { suffix: '%', decimals: 0, forceZero: true,
+      series: keep([qSeries('basketMargin', 'Basket', '#003a5c'),
+                    qSeries('exLargestMargin', exName, '#E04822'),
+                    qSeries('nvdaMargin', 'Nvidia', '#76b900'),
+                    qSeries('muMargin', 'Micron (memory)', '#5a3e9a')]) });
+
+    const L = qs[qs.length - 1];
+    const yearAgo = qs.find(q => q.quarter.slice(0, 4) == +L.quarter.slice(0, 4) - 1 && q.quarter.slice(5) === L.quarter.slice(5));
+    const peakM = qs.reduce((a, q) => q.basketMargin != null && q.basketMargin > a.basketMargin ? q : a, qs[0]);
+
+    document.getElementById('eb-table').innerHTML =
+      `<tr><th>Company</th><th>Latest quarter</th><th>Revenue TTM</th><th>Net margin TTM</th><th>Net income y/y</th></tr>`
+      + EB.companies.map(c => `<tr><td>${c.name} (${c.ticker})</td><td>${fmtQuarter(c.quarter)}</td>`
+        + `<td>${fmtBn(c.revenueTTM)}</td><td>${c.margin == null ? "—" : c.margin.toFixed(1) + "%"}</td><td>${pct(c.growth)}</td></tr>`).join('');
+
+    let head = `<b>${fmtQuarter(L.quarter)}</b> (last quarter all ${EB.basket.length} have reported): basket net income `
+      + `<b>${pct(L.basketGrowth)}</b> y/y (ex ${ex}: <b>${pct(L.exLargestGrowth)}</b>), net margin <b>${L.basketMargin.toFixed(1)}%</b>`
+      + (yearAgo && yearAgo.basketMargin != null ? ` vs ${yearAgo.basketMargin.toFixed(1)}% a year earlier` : "")
+      + (peakM.quarter !== L.quarter ? ` (peak ${peakM.basketMargin.toFixed(1)}% in ${fmtQuarter(peakM.quarter)})` : " — a record") + ".";
+
+    const C = EB.cycle;
+    if (C) {
+      const mSeries = (arr, name, color) => ({ name, color, points: arr.map(p => ({ t: toT(p.date), v: p.v })) });
+      renderLineChart('eb-cycle-svg', 'eb-cycle-legend', null, { suffix: '%', decimals: 0, forceZero: true,
+        series: keep([mSeries(C.productionYoy, 'Industrial production', '#003a5c'),
+                      mSeries(C.ppiYoy, 'Producer prices, semiconductors', '#E04822')]) });
+      const p = C.productionYoy[C.productionYoy.length - 1], r = C.ppiYoy[C.ppiYoy.length - 1],
+            u = C.utilization[C.utilization.length - 1];
+      head += ` Cycle (${r.date.slice(0, 7)}): production ${pct(p.v)} y/y, chip prices ${pct(r.v)} y/y, capacity utilisation ${u.v.toFixed(1)}%.`;
+      document.getElementById('eb-cycle-legend').innerHTML +=
+        `<div class="legend-item" style="color:var(--text-muted)">Capacity utilisation ${u.v.toFixed(1)}% (${u.date.slice(0, 7)})</div>`;
+    }
+    const S = EB.sox;
+    if (S) {
+      renderLineChart('eb-sox-svg', 'eb-sox-legend', null, { decimals: 0,
+        series: [{ name: `SOX / S&P 500, ${S.base} = 100`, color: '#5a3e9a',
+                   points: S.ratio.map(p => ({ t: toT(p.date), v: p.v })) }] });
+      head += ` SOX / S&P 500: ${S.fromPeakPct === 0 ? "at its high" : `${pct(S.fromPeakPct)} from its ${S.peak.date.slice(0, 7)} high`}.`;
+    }
+    document.getElementById('eb-head').innerHTML = head;
+    document.getElementById('eb-note').textContent = EB.note
+      + (EB.stale && EB.stale.length ? ` ⚠ Live update failed for ${EB.stale.join(", ")} on the last run — cached data shown.` : "");
+    document.getElementById('eb-card').style.display = "";
+  }
 
   // ── Footer ────────────────────────────────────────────────
   const spans = companies.map(c => {

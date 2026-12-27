@@ -1,5 +1,36 @@
 # market-dashboard
 
+## Earnings bubble monitor (Zulauf thesis) — last card on Hyperscaler Capex, set up 2026-12-27
+
+User's request after a ChatGPT summary of Felix Zulauf's Nov 2026 interviews
+(Julia La Roche 24 Nov, David Lin 18 Nov — not checked by us): the risk is an
+EARNINGS bubble, not a valuation bubble — ~100 % earnings growth and 60–70 %
+net margins at chip makers, extrapolated by the market, before new capacity
+in 2028 squeezes prices and margins. One card, `earnings_bubble.py`
+(`calc_earnings_bubble()` → `LD.earningsBubble`), `renderEarningsBubble()`:
+1. SEC EDGAR basket (`BASKET`): NVDA, AVGO, AMD, MU, MRVL, AMAT, LRCX, KLAC.
+   TTM net income growth y/y and net margin for basket, basket ex NVDA & AVGO
+   (Zulauf: tech ex the largest), Nvidia, Micron + per-company table. Fiscal
+   quarters → calendar quarter of (end − 45 days); aggregate only where all 8
+   reported. Own `_quarterly()`: direct 3-month facts, else cumulative minus
+   cumulative ending ~1 quarter earlier (Q4 = FY − 9M); tags in priority order.
+   Broadcom moved net income to `ProfitLoss` in FY2025 (fallback tag);
+   Marvell has two CIKs (2021 re-domicile), merged. Intel left out (losses
+   make growth meaningless, not an AI supplier). Basket starts 2017.
+2. FRED cycle: PPI semis `PCU334413334413`, production `IPG3344S` (y/y),
+   capacity utilisation `CAPUTLG3344S`.
+3. Yahoo `^SOX` / `^GSPC` month-end ratio, 1995-01 = 100.
+- Not covered (paid): earnings revisions, forward P/E, DRAM spot,
+  TSMC / Samsung / SK Hynix (no quarterly XBRL).
+- Cache `earnings_bubble_cache.json` (git-ignored): EDGAR re-fetched every 7
+  days, FRED / Yahoo every run, cached block + `stale` list on failure.
+- At 2026-12-27 (Q3 2026): basket NI +153.5 % y/y (ex NVDA & AVGO +275.6 %),
+  margin 53.2 % (record, 39.5 % a year earlier); Nvidia 62.5 %, Micron 69.3 %
+  (Q4, NI +966 %). Semis production +13.7 % y/y, PPI +0.8 %, utilisation
+  80.0 % (Nov). SOX / S&P 500 −31 % from its June 2026 high.
+- Cloud sessions need the "market-dashboard" environment (allows
+  data.sec.gov, fred.stlouisfed.org, Yahoo hosts) to run the data scripts.
+
 ## Last published values as fallback — `published_fallback.py`, set up 2026-12-22
 
 The valuation-yields and Gordon cards were blank after every GitHub Actions
@@ -509,9 +540,12 @@ CHF** (iShares Russell 3000 ETF `IWV`, Yahoo, × FRED `DEXSZUS`, Yahoo
   `missedWorst` per view = total / growth of the worst n-day run (argmin). The
   PDF has no worst runs, so the Dimensional view uses the IWV 2001–2025 runs
   applied to the index total (8,360 × IWV-missed / IWV-total). Summary text
-  lists the years of best and worst runs (perfect-foresight caveat). Not yet
-  run on live data (Yahoo/FRED blocked from the cloud session); first Actions
-  run fills it, the card hides the toggle while any view lacks `missedWorst`.
+  lists the years of best and worst runs (perfect-foresight caveat). The card
+  hides the toggle while any view lacks `missedWorst`. At 2026-11-10, missing
+  the worst week / month / 3 / 6 months: Dimensional 8,360 → 10,282 / 12,736 /
+  14,529 / 15,580; USD 8,961 → 11,022 / 13,651 / 15,573 / 16,700 (runs end
+  2020-03-12, 2020-03-23, 2008-11-20, 2009-03-05); CHF 4,533 → 5,557 / 6,875 /
+  7,085 / 7,963. Worst and best runs sit weeks apart (Mar → Apr 2020, Nov 2008).
 - At 2026-11-10: USD 8,951 → 7,550 / 7,124 / 6,291 / 5,822; CHF 4,553 →
   3,850 / 3,643 / 3,241 / 2,982.
 

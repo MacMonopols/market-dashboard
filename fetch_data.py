@@ -2257,6 +2257,19 @@ def main():
         print(f"  ⚠ Hyperscaler funding ratios failed: {e}")
         hyperscaler_funding = None
 
+    # 5c-ter) "Earnings bubble" monitor (Zulauf thesis): chip-maker earnings &
+    #         margins (SEC EDGAR), semiconductor cycle (FRED), SOX / S&P 500 (Yahoo)
+    print("  Earnings bubble monitor (SEC EDGAR chip makers, FRED, SOX)")
+    try:
+        from earnings_bubble import calc_earnings_bubble
+        earnings_bubble = calc_earnings_bubble()
+        q = earnings_bubble["quarters"][-1]
+        print(f"  → {q['quarter']}: basket NI growth {q['basketGrowth']}% y/y, margin {q['basketMargin']}%"
+              + (f"  (⚠ stale: {', '.join(earnings_bubble['stale'])})" if earnings_bubble["stale"] else ""))
+    except Exception as e:
+        print(f"  ⚠ Earnings bubble monitor failed: {e}")
+        earnings_bubble = None
+
     # 5d) MSCI ACWI Country Weights (live ETF holdings, see fetch_etf_holdings)
     next_step5 = next_step4 + 1
     print(f"\n[{next_step5}] MSCI ACWI Country Weights (live ETF holdings)")
@@ -2579,6 +2592,7 @@ def main():
         "mag7":            mag7,
         "hyperscalerCapex": hyperscaler_capex,
         "hyperscalerFunding": hyperscaler_funding,
+        "earningsBubble":  earnings_bubble,
         "acwiCountryWeights": acwi_country_weights,
         "spyTop10":        spy_top10,
         "largestStocks":   largest_stocks,

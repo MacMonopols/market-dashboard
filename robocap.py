@@ -23,6 +23,8 @@ Benchmarks: the flyer names none, these are our choice: MSCI ACWI NR USD
 Nasdaq 100 (QQQ) and ROBO Global Robotics & Automation (ROBO), both US ETFs,
 total return after fund fees (Yahoo adjusted closes).
 
+MANUAL_NAV: latest NAVs typed in from baha.com while Yahoo is late.
+
 Cache robocap_cache.json (git-ignored), stale: true on fallback.
 """
 
@@ -69,6 +71,13 @@ FLYER_PERIODS = [
     ("3 years", "2023-11", 54.61), ("5 years", "2021-11", 37.25), ("7 years", "2019-11", 142.28),
     ("10 years", "2016-11", 262.74), ("Since launch", None, 308.19),
 ]
+
+# NAVs entered by hand from baha.com when Yahoo is late. Used only for dates AFTER
+# Yahoo's last NAV, so Yahoo replaces them by itself; old entries are harmless.
+MANUAL_NAV = {
+    "2026-12-18": 430.6255,   # = 434.5652 - 3.9397, the daily change shown on baha
+    "2026-12-21": 434.5652,
+}
 
 CACHE_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "robocap_cache.json")
 
@@ -230,6 +239,8 @@ def calc_robocap(today=None):
     today = today or date.today()
     try:
         nav = _fetch_yahoo(FUND_TICKER)
+        manual = [(d, v) for d, v in sorted(MANUAL_NAV.items()) if d > nav[-1][0]]
+        nav += manual
         benches = {}
         for key, short, _, src, code in BENCHMARKS:
             try:
@@ -244,6 +255,7 @@ def calc_robocap(today=None):
             print(f"  ⚠ Robocap GBP class ({SHAPE_TICKER}) failed: {e} — month-ends only before {nav[0][0]}")
             shape = []
         out = _build(benches, nav, shape, today)
+        out["manualNav"] = [d for d, _ in manual]
         with open(CACHE_PATH, "w") as f:
             json.dump(out, f)
         return out

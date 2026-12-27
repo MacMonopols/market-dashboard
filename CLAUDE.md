@@ -108,6 +108,11 @@ where it is missing. `robocap.py` (`calc_robocap()` → `LD.robocap`), cache
 - At 17.12.2026: NAV 425.25; YTD +21.5 % vs ACWI +5.1 / Nasdaq 100 +9.0 /
   ROBO +2.1; since launch 14.1 % p.a. vs 11.4 / 18.8 / 10.6; 5 y 7.9 % p.a.
   vs 9.2 / 12.3 / 0.9; max drawdown −43.4 % (daily).
+- **`MANUAL_NAV`** (2026-12-22, user's baha.com screenshot): Yahoo's NAVs can
+  lag (17 Dec while baha had 21 Dec, 434.5652; 18 Dec = that minus the daily
+  change shown). Hand-entered NAVs count only after Yahoo's last date, so
+  Yahoo replaces them by itself; the page names them (`manualNav`). baha
+  needs a login: not fetched.
 - `vol-options.html` does not have the entry: add it to `NAV_LINKS` in the
   other repo.
 

@@ -455,7 +455,8 @@
     $('rc-rel-title').textContent = `Relative: fund / ${plain(B.name)} (100 = start of the window; rising = fund ahead)`;
     $('rc-monthly-title').textContent = 'Net Monthly Returns in USD — Fund vs ' + plain(B.name);
     $('rc-date').textContent = `Last NAV ${D.nav.value.toFixed(2)} on ${fmtD(D.nav.date)} · launched ${fmtD(D.launch)} at 100 · ` +
-      `benchmarks taken on the fund's NAV dates, so every comparison ends on ${fmtD(D.asOf)}` + (D.stale ? ' · ⚠ stale cache' : '');
+      `benchmarks taken on the fund's NAV dates, so every comparison ends on ${fmtD(D.asOf)}` +
+      ((D.manualNav || []).length ? ` · NAV of ${D.manualNav.map(fmtD).join(', ')} entered by hand (baha.com), Yahoo is late` : '') + (D.stale ? ' · ⚠ stale cache' : '');
     const T = [['mtd', 'Month to date'], ['ytd', 'Year to date'], ['1y', '1 year'], ['3y', '3 years'],
                ['5y', '5 years'], ['7y', '7 years'], ['10y', '10 years'], ['si', 'Since launch']];
     $('rc-tiles').innerHTML = T.map(([k, name]) => {
